@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>もふのーす会計</title>
+<meta name="theme-color" content="#17a398">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="もふのーす会計">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+<style>
+  :root {
+    color-scheme: light;
+    --surface-1:      #fbf7ef;
+    --surface-2:      #f2eadc;
+    --surface-card:   #ffffff;
+    --text-primary:   #3a2a20;
+    --text-secondary: #6f5a4a;
+    --text-muted:     #a08d7c;
+    --gridline:       #e7dccb;
+    --series-1:       #17a398; 
+    --series-2:       #a8603e; 
+    --series-3:       #e0476f; 
+    --series-4:       #e8a33d; 
+    --status-good:    #1f9a62;
+    --status-critical:#d9443c;
+    --brand-grad:     linear-gradient(120deg, #1fb5a8, #147d86);
+    --accent-brown:   #8a4b2f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --surface-1:      #1c1813;
+      --surface-2:      #14110d;
+      --surface-card:   #26201a;
+      --text-primary:   #f6eee2;
+      --text-secondary: #d4c3ae;
+      --text-muted:     #9e8b77;
+      --gridline:       #3a3027;
+      --series-1:       #3fd0c3;
+      --series-2:       #d58a63;
+      --series-3:       #ff7096;
+      --series-4:       #ffc164;
+      --status-good:    #4fd093;
+      --status-critical:#ff6f68;
+      --brand-grad:     linear-gradient(120deg, #1a9d92, #11676f);
+      --accent-brown:   #d58a63;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--surface-2); color: var(--text-primary);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 16px;
+    overscroll-behavior-y: contain;
+  }
+  #app { display: flex; flex-direction: column; min-height: 100vh; }
+
+  header.topbar {
+    position: sticky; top: 0; z-index: 20; background: var(--brand-grad);
+    padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    box-shadow: 0 2px 10px rgba(20,125,134,0.3);
+  }
+  header.topbar h1 { font-size: 16px; margin: 0; font-weight: 800; display:flex; align-items:center; gap:6px; color: #fff; white-space: nowrap; }
+  .sync-dot { width:9px; height:9px; border-radius:999px; background: rgba(255,255,255,0.5); flex-shrink:0; box-shadow: 0 0 0 2px rgba(255,255,255,0.35); }
+  .sync-dot.ok { background: #7dffc4; }
+  .sync-dot.err { background: #ffe14d; }
+  .day-pill {
+    display: flex; align-items: center; gap: 4px; background: rgba(255,255,255,0.22);
+    border: 1px solid rgba(255,255,255,0.3); border-radius: 999px; padding: 6px 10px;
+    font-size: 12px; font-weight: 700; color: #fff; flex-shrink: 0; white-space: nowrap;
+  }
+  .day-pill input[type=date] { border: none; background: transparent; color: #fff; font-size: 12px; font-family: inherit; font-weight: 700; max-width: 108px; }
+  .day-pill input[type=date]::-webkit-calendar-picker-indicator { filter: invert(1); }
+
+  main { flex: 1; padding: 14px 12px 92px; max-width: 720px; width: 100%; margin: 0 auto; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  nav.tabbar {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 30; display: flex;
+    background: var(--surface-1); border-top: 1px solid var(--gridline);
+    padding: 6px 6px env(safe-area-inset-bottom, 0); gap: 3px;
+  }
+  nav.tabbar button {
+    flex: 1; border: none; background: transparent; color: var(--text-muted);
+    padding: 8px 2px; font-size: 10.5px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    font-family: inherit; cursor: pointer; border-radius: 14px; font-weight: 700; margin: 2px 0; white-space: nowrap;
+  }
+  nav.tabbar button .ic { font-size: 20px; line-height: 1; }
+  nav.tabbar button.active { color: #fff; background: var(--brand-grad); box-shadow: 0 3px 10px rgba(20,125,134,0.3); }
+
+  h2.section-title { font-size: 15px; font-weight: 800; margin: 20px 0 10px; }
+  h2.section-title:first-child { margin-top: 4px; }
+  .hint { font-size: 12px; color: var(--text-muted); margin: -4px 0 10px; line-height: 1.5; }
+
+  .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px,1fr)); gap: 10px; }
+  .table-card {
+    background: var(--surface-card); border: 1px solid var(--gridline); border-top: 4px solid var(--series-1);
+    border-radius: 16px; padding: 14px; cursor: pointer; display: flex; flex-direction: column; gap: 5px;
+    box-shadow: 0 3px 10px rgba(58,42,32,0.07);
+  }
+  .table-card:nth-of-type(3n+2) { border-top-color: var(--series-2); }
+  .table-card:nth-of-type(3n+3) { border-top-color: var(--series-4); }
+  .table-card:active { transform: scale(0.97); }
+  .table-card .label { font-weight: 800; font-size: 15px; }
+  .table-card .meta { font-size: 12px; color: var(--text-muted); }
+  .table-card .warn { font-size: 11px; font-weight: 800; color: var(--status-critical); }
+  .table-card .amount { font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; color: var(--series-1); }
+  .add-card {
+    border: 2px dashed color-mix(in srgb, var(--series-1) 45%, var(--gridline)); border-radius: 16px;
+    display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 6px; min-height: 110px;
+    color: var(--series-1); font-weight: 800; font-size: 14px; cursor: pointer;
+    background: color-mix(in srgb, var(--series-1) 6%, transparent);
+  }
+  .add-card .ic { font-size: 28px; }
+  .empty-state { text-align: center; color: var(--text-muted); padding: 32px 16px; font-size: 14px; }
+
+  button { font-family: inherit; }
+  .btn { border: none; border-radius: 16px; padding: 14px 16px; font-size: 15px; font-weight: 800; cursor: pointer; width: 100%; }
+  .btn:disabled { opacity: .45; }
+  .btn-primary { background: var(--brand-grad); color: #fff; box-shadow: 0 3px 10px rgba(20,125,134,0.3); }
+  .btn-success { background: var(--status-good); color: #fff; }
+  .btn-brown { background: var(--accent-brown); color: #fff; }
+  .btn-outline { background: transparent; border: 2px solid var(--gridline); color: var(--text-primary); }
+  .btn-danger { background: transparent; color: var(--status-critical); border: 2px solid var(--status-critical); }
+  .btn-sm { padding: 9px 14px; font-size: 13px; border-radius: 12px; width: auto; white-space: nowrap; flex-shrink: 0; }
+
+  .overlay { position: fixed; inset: 0; background: rgba(11,11,11,0.45); display: none; align-items: flex-end; z-index: 50; }
+  .overlay.active { display: flex; }
+  .overlay.top { z-index: 60; }
+  .sheet {
+    background: var(--surface-1); width: 100%; max-height: 92vh; overflow-y: auto;
+    border-radius: 18px 18px 0 0; padding: 14px 16px calc(20px + env(safe-area-inset-bottom, 0));
+    margin: 0 auto; max-width: 720px;
+  }
+  .sheet-handle { width: 40px; height: 4px; background: var(--gridline); border-radius: 999px; margin: 0 auto 12px; }
+  .sheet-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .sheet-header-fields { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  .sheet-header input.label-input { font-size: 20px; font-weight: 800; border: none; background: transparent; color: var(--text-primary); width: 100%; padding: 2px 0; }
+  .sheet-header input.customer-input {
+    font-size: 22px; font-weight: 800; color: var(--text-primary); width: 100%; margin-top: 2px;
+    border: 2px solid var(--gridline); border-radius: 12px; background: var(--surface-card); padding: 8px 12px;
+  }
+  .sheet-header input.customer-input::placeholder { color: var(--status-critical); font-weight: 700; opacity: .7; }
+  .sheet-header input.customer-input.missing { border-color: var(--status-critical); background: color-mix(in srgb, var(--status-critical) 8%, var(--surface-card)); }
+  .table-card .label { font-size: 17px; }
+  .table-card .label .cname { font-size: 20px; }
+  .table-card .tag-dohan { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--series-4) 25%, transparent); color: var(--accent-brown); margin-left: 4px; vertical-align: middle; }
+  .back-adj { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 11px; font-weight: 800; color: var(--accent-brown); }
+  .back-adj input { width: 78px; border: 1px solid var(--gridline); border-radius: 8px; padding: 4px 6px; font-size: 13px; font-weight: 700; background: var(--surface-1); color: var(--text-primary); }
+  .icon-btn {
+    border: none; background: var(--surface-2); color: var(--text-secondary); width: 34px; height: 34px;
+    border-radius: 999px; font-size: 16px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
+  }
+
+  
+  .plan-card { background: var(--surface-card); border: 1px solid var(--gridline); border-radius: 16px; padding: 12px; margin-bottom: 6px; }
+  .plan-card .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; }
+  .plan-card .row + .row { border-top: 1px solid var(--gridline); }
+  .plan-card .rl { font-size: 13px; font-weight: 800; color: var(--text-secondary); }
+  .plan-card .rv { font-size: 13px; font-weight: 700; text-align: right; }
+  .plan-card input[type=time] { border: 1px solid var(--gridline); border-radius: 10px; padding: 6px 8px; font-size: 15px; font-weight: 700; background: var(--surface-1); color: var(--text-primary); font-family: inherit; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    border: 2px solid var(--gridline); background: var(--surface-1); border-radius: 999px; padding: 7px 12px;
+    font-size: 12.5px; font-weight: 800; color: var(--text-secondary); cursor: pointer;
+  }
+  .chip.selected { border-color: var(--series-1); background: color-mix(in srgb, var(--series-1) 14%, var(--surface-card)); color: var(--series-1); }
+  .chip.brown.selected { border-color: var(--accent-brown); background: color-mix(in srgb, var(--accent-brown) 14%, var(--surface-card)); color: var(--accent-brown); }
+  .chip .tag { font-size: 10px; font-weight: 700; margin-left: 4px; color: var(--status-good); }
+  .ext-box { background: color-mix(in srgb, var(--series-4) 12%, var(--surface-card)); border-radius: 12px; padding: 10px 12px; margin-top: 6px; }
+  .ext-box .guide { font-size: 12.5px; font-weight: 700; color: var(--text-secondary); }
+  .ext-box .guide b { color: var(--text-primary); }
+  .ext-box .ctrl { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; gap: 8px; }
+  .ext-box .auto-tag { font-size: 11px; font-weight: 800; color: var(--status-good); }
+  .ext-box .manual-tag { font-size: 11px; font-weight: 800; color: var(--accent-brown); }
+  .link-btn { border: none; background: none; color: var(--series-1); font-weight: 800; font-size: 12px; cursor: pointer; padding: 4px; text-decoration: underline; }
+  .disc-box { background: color-mix(in srgb, var(--series-3) 9%, var(--surface-card)); border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
+  .disc-box .row { padding: 6px 0; }
+  .disc-box .row + .row { border-top: 1px dashed var(--gridline); }
+  .disc-box input[type=number] { border: 1px solid var(--gridline); border-radius: 8px; padding: 6px 8px; font-size: 15px; font-weight: 700; background: var(--surface-1); color: var(--text-primary); }
+  .qty-stepper button.pink { background: var(--series-3); }
+  .small-note { font-size: 11px; font-weight: 600; color: var(--text-muted); }
+  .order-row.discount-line .name, .order-row.discount-line .line-total { color: var(--series-3); font-weight: 700; }
+  .switch { position: relative; width: 46px; height: 26px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; background: var(--gridline); border-radius: 999px; transition: .2s; cursor: pointer; }
+  .switch span:before { content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px; background: #fff; border-radius: 999px; transition: .2s; }
+  .switch input:checked + span { background: var(--series-1); }
+  .switch input:checked + span:before { transform: translateX(20px); }
+
+  .menu-cat { font-size: 13px; font-weight: 800; color: var(--accent-brown); margin: 16px 0 8px; }
+  .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px,1fr)); gap: 8px; }
+  .menu-item-btn {
+    border: 1px solid var(--gridline); background: var(--surface-card); border-radius: 14px; padding: 11px 10px;
+    text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 3px; color: var(--text-primary);
+  }
+  .menu-item-btn:active { transform: scale(0.97); }
+  .menu-item-btn .n { font-size: 13px; font-weight: 800; }
+  .menu-item-btn .p { font-size: 12px; color: var(--series-1); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .menu-item-btn .b { font-size: 10px; color: var(--accent-brown); font-weight: 700; }
+
+  .order-list { margin-top: 14px; border-top: 2px solid var(--gridline); }
+  .order-row { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--gridline); }
+  .order-row .name { flex: 1; font-size: 14px; font-weight: 600; min-width: 0; }
+  .order-row .name .cast-tag {
+    display: inline-block; margin-top: 3px; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+    background: color-mix(in srgb, var(--accent-brown) 14%, transparent); color: var(--accent-brown); cursor: pointer; border: none;
+  }
+  .order-row .name .cast-tag.none { background: color-mix(in srgb, var(--status-critical) 12%, transparent); color: var(--status-critical); }
+  .order-row .line-total { font-size: 13px; color: var(--text-muted); width: 70px; text-align: right; font-variant-numeric: tabular-nums; }
+  .order-row.plan-line .name { color: var(--text-secondary); }
+  .qty-stepper { display: flex; align-items: center; gap: 8px; }
+  .qty-stepper button { width: 30px; height: 30px; border-radius: 999px; border: none; background: var(--series-1); color: #fff; font-size: 16px; font-weight: 800; cursor: pointer; }
+  .qty-stepper button.brown { background: var(--accent-brown); }
+  .qty-stepper .qty { min-width: 20px; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+  .totals { margin-top: 10px; }
+  .totals .tr { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-secondary); padding: 3px 0; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .total-row { display: flex; align-items: baseline; justify-content: space-between; padding: 10px 0 4px; font-weight: 800; }
+  .total-row .amount { font-size: 27px; font-variant-numeric: tabular-nums; color: var(--series-1); }
+  .sheet-actions { display: flex; gap: 8px; margin-top: 14px; }
+
+  .pay-methods { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; margin: 14px 0; }
+  .pay-methods button { border: 2px solid var(--gridline); background: var(--surface-card); border-radius: 14px; padding: 16px 8px; font-size: 15px; font-weight: 800; cursor: pointer; color: var(--text-primary); }
+  .pay-methods button.selected { border-color: var(--series-1); background: color-mix(in srgb, var(--series-1) 14%, var(--surface-card)); color: var(--series-1); }
+
+  
+  .edit-row { display: flex; align-items: center; gap: 8px; padding: 10px; background: var(--surface-card); border: 1px solid var(--gridline); border-radius: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+  .edit-row input[type=text] { flex: 1; min-width: 110px; border: 1px solid var(--gridline); border-radius: 8px; padding: 8px; font-size: 14px; background: var(--surface-1); color: var(--text-primary); }
+  .edit-row input[type=number] { width: 84px; border: 1px solid var(--gridline); border-radius: 8px; padding: 8px; font-size: 14px; background: var(--surface-1); color: var(--text-primary); }
+  .edit-row select { border: 1px solid var(--gridline); border-radius: 8px; padding: 8px; font-size: 13px; background: var(--surface-1); color: var(--text-primary); }
+  .edit-row input[type=time] { border: 1px solid var(--gridline); border-radius: 8px; padding: 7px; font-size: 14px; background: var(--surface-1); color: var(--text-primary); font-family: inherit; }
+  .add-form { display: flex; flex-wrap: wrap; gap: 8px; background: var(--surface-card); border: 1px dashed var(--gridline); border-radius: 12px; padding: 12px; margin-bottom: 16px; }
+  .add-form input, .add-form select { border: 1px solid var(--gridline); border-radius: 8px; padding: 9px; font-size: 14px; background: var(--surface-1); color: var(--text-primary); }
+  .add-form input[type=text] { flex: 2; min-width: 110px; }
+  .add-form input[type=number] { width: 96px; }
+  .add-form .form-total { flex-basis: 100%; font-size: 13px; font-weight: 800; color: var(--series-1); }
+
+  
+  .cast-row { display: flex; align-items: center; gap: 10px; padding: 12px; background: var(--surface-card); border: 1px solid var(--gridline); border-radius: 14px; margin-bottom: 8px; }
+  .cast-row .dot { width: 10px; height: 10px; border-radius: 999px; background: var(--text-muted); flex-shrink: 0; }
+  .cast-row.working .dot { background: var(--status-good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-good) 25%, transparent); }
+  .cast-row .info { flex: 1; min-width: 0; }
+  .cast-row .info .n { font-weight: 800; font-size: 15px; }
+  .cast-row .info .t { font-size: 12px; color: var(--text-muted); }
+
+  
+  .mode-toggle { display: flex; gap: 8px; }
+  .mode-toggle button { flex: 1; border: 2px solid var(--gridline); background: var(--surface-card); border-radius: 14px; padding: 10px; font-size: 13px; font-weight: 800; color: var(--text-secondary); cursor: pointer; }
+  .mode-toggle button.active { background: var(--brand-grad); border-color: transparent; color: #fff; }
+  .month-pill { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 0; background: var(--surface-card); border: 1px solid var(--gridline); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; }
+  .month-pill input { border: none; background: transparent; color: var(--text-primary); font-size: 13px; font-family: inherit; }
+  .stat-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px,1fr)); gap: 10px; margin-bottom: 16px; }
+  .stat-tile { background: var(--surface-card); border: 1px solid var(--gridline); border-radius: 14px; padding: 12px 10px; border-left: 4px solid var(--series-1); }
+  .stat-tile:nth-of-type(3n+2) { border-left-color: var(--accent-brown); }
+  .stat-tile:nth-of-type(3n+3) { border-left-color: var(--series-4); }
+  .stat-tile .lbl { font-size: 11px; color: var(--text-muted); margin-bottom: 4px; font-weight: 700; }
+  .stat-tile .val { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .stat-tile .val.negative { color: var(--status-critical); }
+  .stat-tile .val.positive { color: var(--status-good); }
+
+  .rate-card { background: var(--surface-card); border: 1px solid var(--gridline); border-radius: 14px; padding: 12px 14px; margin-bottom: 16px; }
+  .rate-card .top { display: flex; justify-content: space-between; align-items: baseline; font-weight: 800; font-size: 13px; }
+  .rate-card .badge { font-size: 13px; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--series-1) 14%, transparent); color: var(--series-1); }
+  .rate-card .badge.high { background: color-mix(in srgb, var(--status-critical) 14%, transparent); color: var(--status-critical); }
+  .rate-card .sub { font-size: 11.5px; color: var(--text-muted); margin-top: 6px; }
+  .bar-track { flex: 1; height: 10px; background: var(--gridline); border-radius: 999px; overflow: hidden; margin-top: 8px; }
+  .bar-fill { height: 100%; border-radius: 999px; background: var(--series-1); }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .bar-row .bar-label { width: 76px; font-size: 12px; color: var(--text-secondary); font-weight: 700; flex-shrink: 0; }
+  .bar-row .bar-track { margin-top: 0; height: 12px; }
+  .bar-row .bar-val { width: 80px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-secondary); flex-shrink: 0; }
+
+  .pay-table { width: 100%; border-collapse: collapse; background: var(--surface-card); border: 1px solid var(--gridline); border-radius: 14px; overflow: hidden; font-size: 12.5px; }
+  .pay-table th { background: var(--surface-2); font-size: 11px; color: var(--text-muted); font-weight: 800; padding: 8px 6px; text-align: right; }
+  .pay-table th:first-child, .pay-table td:first-child { text-align: left; padding-left: 10px; }
+  .pay-table td { padding: 9px 6px; border-top: 1px solid var(--gridline); text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .pay-table td.total { color: var(--series-1); font-weight: 800; }
+  .pay-table tr.foot td { background: var(--surface-2); font-weight: 800; }
+  .pay-table .sub { display: block; font-size: 10.5px; color: var(--text-muted); font-weight: 600; }
+  .table-wrap { overflow-x: auto; }
+
+  .completed-wrap { margin-bottom: 8px; }
+  .completed-row { display: flex; align-items: center; gap: 10px; padding: 12px; background: var(--surface-card); border: 1px solid var(--gridline); border-radius: 14px; cursor: pointer; }
+  .completed-row.expanded { border-radius: 14px 14px 0 0; }
+  .completed-row .dot { width: 10px; height: 10px; border-radius: 999px; flex-shrink: 0; }
+  .completed-row .info { flex: 1; min-width: 0; }
+  .completed-row .info .l { font-size: 14px; font-weight: 800; }
+  .completed-row .info .t { font-size: 11px; color: var(--text-muted); }
+  .completed-row .amt { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
+  .completed-row .amt .s { display: block; font-size: 10.5px; color: var(--text-muted); font-weight: 700; }
+  .completed-row .icon-btn { width: 30px; height: 30px; font-size: 14px; }
+  .completed-detail { background: var(--surface-2); border: 1px solid var(--gridline); border-top: none; border-radius: 0 0 14px 14px; padding: 4px 14px; }
+  .detail-item-row { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--gridline); font-size: 12.5px; }
+  .detail-item-row:last-child { border-bottom: none; }
+  .detail-item-row .n { color: var(--text-secondary); font-weight: 600; }
+  .detail-item-row .p { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .day-row { display: flex; align-items: center; gap: 10px; padding: 12px; background: var(--surface-card); border: 1px solid var(--gridline); border-radius: 14px; margin-bottom: 8px; cursor: pointer; }
+  .day-row .info { flex: 1; }
+  .day-row .info .l { font-size: 14px; font-weight: 800; }
+  .day-row .info .t { font-size: 11px; color: var(--text-muted); }
+  .day-row .amt { font-size: 15px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+  .day-row .amt .s { display: block; font-size: 11px; font-weight: 700; color: var(--text-muted); }
+  .rate-mini { font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 999px; margin-left: 6px; background: color-mix(in srgb, var(--series-1) 14%, transparent); color: var(--series-1); }
+  .rate-mini.high { background: color-mix(in srgb, var(--status-critical) 14%, transparent); color: var(--status-critical); }
+
+  .toast { position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); background: var(--text-primary); color: var(--surface-1); padding: 11px 20px; border-radius: 999px; font-size: 13px; font-weight: 800; z-index: 80; opacity: 0; pointer-events: none; transition: opacity .25s; white-space: nowrap; }
+  .toast.show { opacity: 1; }
+  .confirm-box { background: var(--surface-1); border-radius: 20px; padding: 22px; max-width: 320px; width: 90%; margin: auto; text-align: center; }
+  .confirm-box p { font-size: 14px; color: var(--text-secondary); margin: 8px 0 18px; line-height: 1.6; }
+  .confirm-box .row { display: flex; gap: 8px; }
+
+  body.role-staff [data-admin] { display: none !important; }
+  .role-badge { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,0.25); color: #fff; }
+  .lock-screen { position: fixed; inset: 0; z-index: 100; background: var(--brand-grad); display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .lock-screen.hidden { display: none; }
+  .lock-box { width: 100%; max-width: 320px; text-align: center; }
+  .lock-box .ic { font-size: 44px; margin-bottom: 8px; }
+  .lock-box h2 { font-size: 19px; margin: 0 0 4px; color: #fff; font-weight: 800; }
+  .lock-box p { font-size: 13px; color: rgba(255,255,255,0.85); margin: 0 0 20px; }
+  .lock-box input { -webkit-text-security: disc; width: 100%; border: none; border-radius: 14px; padding: 15px; font-size: 16px; text-align: center; background: rgba(255,255,255,0.95); color: #3a2a20; margin-bottom: 12px; font-weight: 700; }
+  .lock-box .err-msg { color: #fff3c4; font-size: 13px; min-height: 18px; margin-bottom: 8px; font-weight: 700; }
+  .lock-box .btn-primary { background: #fff; color: #147d86; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <h1><span class="sync-dot" id="syncDot"></span>🌲 もふのーす会計 <span class="role-badge" id="roleBadge"></span></h1>
+    <div class="day-pill"><span>営業日</span><input type="date" id="dayPicker"></div>
+  </header>
+
+  <main>
+    
+    <section class="screen active" id="screen-tables">
+      <div id="daySalesCard"></div>
+      <h2 class="section-title">営業中のお客様</h2>
+      <div class="grid-cards" id="activeTablesGrid"></div>
+    </section>
+
+    
+    <section class="screen" id="screen-attendance">
+      <h2 class="section-title">出勤・退勤</h2>
+      <p class="hint" id="attendanceHint">来た時に「出勤」、帰る時に「退勤」を押してください。時刻はあとから修正できます。</p>
+      <div id="castClockList"></div>
+      <h2 class="section-title">この日の勤務記録</h2>
+      <div id="attendanceList"></div>
+      <div class="add-form">
+        <select id="manualCast"></select>
+        <input type="time" id="manualIn" value="20:00">
+        <input type="time" id="manualOut">
+        <button class="btn btn-outline btn-sm" id="manualAddBtn">記録を手入力で追加</button>
+      </div>
+      <div data-admin>
+        <h2 class="section-title">キャスト登録・時給（管理者のみ）</h2>
+        <div class="add-form">
+          <input type="text" id="newCastName" placeholder="キャスト名">
+          <input type="number" id="newCastWage" placeholder="時給" min="0" step="10">
+          <button class="btn btn-primary btn-sm" id="addCastBtn">登録</button>
+        </div>
+        <div id="castEditList"></div>
+        <p class="hint" style="font-size:12px;color:var(--text-muted);margin:6px 2px 0">時給を変えると、<b>変えた日（今日の営業分）から</b>新しい時給で計算します。前の日の給与は前の時給のままです。</p>
+      </div>
+      <div data-admin>
+        <h2 class="section-title">合言葉を変える（管理者のみ）</h2>
+        <div class="add-form">
+          <select id="pinChangeRole">
+            <option value="admin">管理者の合言葉</option>
+            <option value="staff">スタッフの合言葉</option>
+          </select>
+          <input type="text" id="pinChangeOld" placeholder="今の管理者の合言葉" autocomplete="off" autocapitalize="off" spellcheck="false" style="-webkit-text-security: disc">
+          <input type="text" id="pinChangeNew" placeholder="新しい合言葉（4文字以上）" autocomplete="off" autocapitalize="off" spellcheck="false" style="-webkit-text-security: disc">
+          <input type="text" id="pinChangeNew2" placeholder="新しい合言葉（もう一度）" autocomplete="off" autocapitalize="off" spellcheck="false" style="-webkit-text-security: disc">
+          <button class="btn btn-primary btn-sm" id="pinChangeBtn">変える</button>
+        </div>
+        <p class="hint" style="font-size:12px;color:var(--text-muted);margin:6px 2px 0">新しい合言葉は、このお店の中だけで管理してください。開発者に知らせる必要はありません。スタッフの合言葉を変えたら、スタッフのスマホでは新しい合言葉で入り直しになります。</p>
+      </div>
+      <h2 class="section-title">ログイン中：<span id="roleLabel"></span></h2>
+      <button class="btn btn-outline" id="logoutBtn">ログアウト（合言葉を入れ直す）</button>
+    </section>
+
+    
+    <section class="screen" id="screen-menu">
+      <div data-admin>
+        <h2 class="section-title">割引の設定（管理者のみ）</h2>
+        <p class="hint">お会計画面に出る割引の一覧です。「金額」は1回あたりの値引き額、「1時間無料」は飲み放題の最初の1時間分を人数分無料にします。どちらもTAX・サービス料をかける前に引きます。</p>
+        <div class="add-form">
+          <input type="text" id="newDiscName" placeholder="割引名（例: 3,000円OFF）">
+          <select id="newDiscKind"><option value="yen">金額を引く</option><option value="free_hour">1時間無料</option></select>
+          <input type="number" id="newDiscAmount" placeholder="金額" min="0" step="100">
+          <button class="btn btn-primary btn-sm" id="addDiscBtn">追加</button>
+        </div>
+        <div id="discEditList"></div>
+      </div>
+      <h2 class="section-title">メニューを追加</h2>
+      <p class="hint">バック区分：「％バック」は売価×20%（10万円超の日は30%。超えた時点で退勤済みのキャストは20%）、「固定バック」は1本あたりの固定額を関わったキャストで分けます（選ばれたキャストが半分、残りを他のキャストで均等）。</p>
+      <div class="add-form">
+        <input type="text" id="newItemName" placeholder="商品名">
+        <input type="number" id="newItemPrice" placeholder="価格" min="0" step="100">
+        <input type="text" id="newItemCat" placeholder="カテゴリ" style="flex:1">
+        <select id="newItemBack">
+          <option value="none">バックなし</option>
+          <option value="rate">％バック</option>
+          <option value="fixed">固定バック</option>
+        </select>
+        <input type="number" id="newItemBackFixed" placeholder="固定額" min="0" step="1000" value="10000" style="display:none">
+        <button class="btn btn-primary btn-sm" id="addMenuItemBtn">追加</button>
+      </div>
+      <div id="menuEditList"></div>
+    </section>
+
+    
+    <section class="screen" id="screen-purchase">
+      <h2 class="section-title">仕入れを記録</h2>
+      <div class="add-form">
+        <input type="text" id="newPurchaseName" placeholder="品名（例: 氷・焼酎）">
+        <input type="number" id="newPurchaseUnitPrice" placeholder="単価（税抜）" min="0" step="10">
+        <input type="number" id="newPurchaseQty" placeholder="数量" min="1" value="1" style="width:70px">
+        <input type="text" id="newPurchaseCat" placeholder="カテゴリ" style="flex:1">
+        <select id="newPurchaseTaxRate"><option value="10" selected>10%（標準）</option><option value="8">8%（軽減）</option></select>
+        <div class="form-total" id="purchaseFormTotal">合計（税込） ¥0</div>
+        <button class="btn btn-primary btn-sm" id="addPurchaseBtn">追加</button>
+      </div>
+      <div class="total-row"><span>この日の仕入れ合計</span><span class="amount" id="purchaseTotal">¥0</span></div>
+      <div id="purchaseList"></div>
+    </section>
+
+    
+    <section class="screen" id="screen-summary">
+      <div class="mode-toggle" id="summaryModeToggle">
+        <button class="mode-btn active" data-mode="day">日次</button>
+        <button class="mode-btn" data-mode="month">月次</button>
+      </div>
+      <div class="month-pill" id="monthPickerRow" style="display:none"><span>対象月</span><input type="month" id="monthPicker"></div>
+      <h2 class="section-title" id="summaryTitle">集計</h2>
+      <div class="stat-tiles" id="statTiles"></div>
+      <div id="rateCard"></div>
+      <h2 class="section-title">キャスト給与（時給＋バック）</h2>
+      <div id="payrollTable"></div>
+      <h2 class="section-title">支払い方法の内訳（税サ込）</h2>
+      <div id="paymentBars"></div>
+      <h2 class="section-title" id="breakdownTitle">お会計履歴</h2>
+      <div id="completedList"></div>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button class="tab-btn active" data-screen="screen-tables"><span class="ic">🍸</span>お客様</button>
+    <button class="tab-btn" data-screen="screen-attendance"><span class="ic">⏰</span>出勤</button>
+    <button class="tab-btn" data-screen="screen-menu"><span class="ic">📋</span>メニュー</button>
+    <button class="tab-btn" data-screen="screen-purchase"><span class="ic">🧾</span>仕入れ</button>
+    <button class="tab-btn" data-screen="screen-summary" data-admin><span class="ic">📊</span>集計</button>
+  </nav>
+</div>
+
+
+<div class="overlay" id="orderOverlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <div class="sheet-header-fields">
+        <input type="text" class="label-input" id="orderLabelInput" placeholder="卓番">
+        <input type="text" class="customer-input" id="orderCustomerInput" placeholder="お客様名（必須）">
+      </div>
+      <button class="icon-btn" id="closeOrderSheet">✕</button>
+    </div>
+    <div class="plan-card" id="planCard"></div>
+    <div id="menuPicker"></div>
+    <div class="order-list" id="orderLines"></div>
+    <div class="totals" id="orderTotals"></div>
+    <div class="total-row"><span>お会計（100円切上）</span><span class="amount" id="orderTotal">¥0</span></div>
+    <div class="sheet-actions">
+      <button class="btn btn-danger btn-sm" id="deleteOrderBtn">卓を削除</button>
+      <button class="btn btn-success" id="checkoutBtn">会計する</button>
+    </div>
+  </div>
+</div>
+
+
+<div class="overlay top" id="castOverlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header"><strong id="castPickTitle">キャストを選択</strong><button class="icon-btn" id="closeCastSheet">✕</button></div>
+    <div id="castPickBody"></div>
+    <div class="sheet-actions"><button class="btn btn-primary" id="castPickOkBtn">決定</button></div>
+  </div>
+</div>
+
+
+<div class="overlay" id="payOverlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header"><strong>支払い方法を選択</strong><button class="icon-btn" id="closePaySheet">✕</button></div>
+    <div class="totals" id="payBreakdown"></div>
+    <div class="total-row"><span>お会計金額</span><span class="amount" id="payAmount">¥0</span></div>
+    <div class="pay-methods" id="payMethodButtons"></div>
+    <div class="sheet-actions"><button class="btn btn-primary" id="confirmPayBtn">会計を確定する</button></div>
+  </div>
+</div>
+
+
+<div class="overlay top" id="confirmOverlay">
+  <div class="confirm-box">
+    <p id="confirmText"></p>
+    <div class="row">
+      <button class="btn btn-outline btn-sm" id="confirmCancelBtn" style="flex:1">キャンセル</button>
+      <button class="btn btn-danger btn-sm" id="confirmOkBtn" style="flex:1">OK</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="lock-screen hidden" id="lockScreen">
+  <div class="lock-box">
+    <div class="ic">🦉</div>
+    <h2>合言葉を入力してください</h2>
+    <p>もふのーすのスタッフ専用です</p>
+    <input type="text" id="lockPinInput" placeholder="合言葉" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="err-msg" id="lockErrMsg"></div>
+    <button class="btn btn-primary" id="lockSubmitBtn">入る</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>!function(){"use strict";var e=5,t=22,n=25,a=100,i=.2,r=.3,s=1e5,c=60,o=30,d=5,l={first_set:{label:"初回もふもふセット",short:"初回セット",group:"初回",type:"set",price:5e3},first_nomi:{label:"初回 飲み放題",short:"初回飲放",group:"初回",type:"nomi",early:1500,late:2e3,ext:1500},special:{label:"特別初回セット",short:"特別初回",group:"初回",type:"special",price:0},neo_set:{label:"ネオもふもふセット",short:"ネオセット",group:"通常",type:"set",price:8e3},charge:{label:"チャージ（時間無制限）",short:"チャージ",group:"通常",type:"charge",price:2e3},nomi:{label:"通常 飲み放題",short:"飲放",group:"通常",type:"nomi",early:3e3,late:3500,ext:1500},annai:{label:"無料案内所 飲み放題",short:"案内所",group:"通常",type:"nomi",early:3e3,late:3e3,ext:1500},base:{label:"BASE（通販）",short:"BASE",group:"その他",type:"none",price:0,noTax:!0},none:{label:"プランなし",short:"プランなし",group:"その他",type:"none",price:0}},u=["first_set","first_nomi","special","charge","nomi","annai","none","base"],m="BASE",p={base:1e3,ext:500},f=3e3,v=1500,y=["charge","neo_set"],h=60;function g(e,t){return Math.max(0,Math.floor((t.getTime()-new Date(e).getTime())/6e4))}function _(n,a){var i,r=l[n.plan]||l.none,s=Math.max(1,n.guests||1),u=[],m={plan:r,suggested:0,extUsed:0,late:!1,elapsed:g(n.entered_at,a)};if("set"===r.type||"charge"===r.type)u.push({name:r.label+" × "+s+"名",amount:r.price*s});else if("special"===r.type){var v=Math.max(0,n.special_price||0);u.push({name:(n.special_name||r.label)+" × "+s+"名",amount:v*s})}else if("nomi"===r.type){var y=(i=new Date(n.entered_at).getHours())>=t||i<e;m.late=y;var h=y?r.late:r.early;u.push({name:r.label+"（"+(y?"22:00〜":"〜22:00")+"）1h × "+s+"名",amount:h*s}),m.suggested=function(e,t){var n=g(e,t)-c-d;return n>0?Math.ceil(n/o):0}(n.entered_at,a);var _=null==n.ext_count?m.suggested:n.ext_count;m.extUsed=_,_>0&&u.push({name:"延長30分 × "+_+"回 × "+s+"名",amount:r.ext*_*s}),n.upgrade&&(u.push({name:"飲み放題UpGrade 1h × "+s+"名",amount:p.base*s}),_>0&&u.push({name:"UpGrade延長 × "+_+"回 × "+s+"名",amount:p.ext*_*s}));var b=s;(n.discounts||[]).forEach((function(e){if("free_hour"===e.kind&&e.qty>0&&!(b<=0)){var t=Math.min(b,e.qty);b-=t,u.push({name:"割引："+e.name+" × "+t+"名",amount:-h*t,discount:!0})}}))}n.companion&&u.push({name:"同伴料",amount:f}),(n.discounts||[]).forEach((function(e){"yen"===e.kind&&e.qty>0&&e.amount>0&&u.push({name:"割引："+e.name+(e.qty>1?" × "+e.qty:""),amount:-e.amount*e.qty,discount:!0})}));var E=Math.max(0,n.disc_custom||0);return E>0&&u.push({name:"割引：その他の値引き",amount:-E,discount:!0}),{lines:u,info:m}}function b(e,t,n){var a=g(e.entered_at,t);if("first_set"!==e.plan||a<h)return{active:!1,required:0,count:0,short:!1};var i=Math.floor((a-h)/60)+1,r=new Date(e.entered_at).getTime()+6e4*h,s=(e.items||[]).reduce((function(e,t){var a=t.created_at?new Date(t.created_at).getTime():0;return e+(n(t)&&a>=r?t.qty:0)}),0);return{active:!0,required:i,count:s,short:s<i}}function E(e,t){var n=_(e,t);return Math.max(0,n.lines.reduce((function(e,t){return e+t.amount}),0)+(e.items||[]).reduce((function(e,t){return e+t.price*t.qty}),0))}function w(e){return e<=0?0:Math.ceil(e*(100+n)/(100*a))*a}function x(e){return!!(l[e&&e.plan]||l.none).noTax}function k(e,t){return(l[e&&e.plan]||l.none).noTax?Math.max(0,t):w(t)}function I(e){return e>s?r:i}function L(e){return e&&null!=e.back_price?e.back_price:e.price}function B(e,t){return(e||[]).reduce((function(e,n){var a=n.clock_out?new Date(n.clock_out):t;return e+Math.max(0,Math.floor((a.getTime()-new Date(n.clock_in).getTime())/6e4))}),0)}function q(e,t,n,a,c){var o=n.reduce((function(e,t){return e+(t.subtotal||0)}),0),d=[];n.forEach((function(e){d=d.concat(e.items||[]),e.companion&&d.push({name:"同伴",price:f,qty:1,back_type:"rate",cast_id:e.companion_cast_id||null,back_override:v,back_label:"同伴（固定）"})}));var l=I(o),u=null,m=null,p={};l===r&&(u=function(e){var t=e.slice();if(t.some((function(e){return!e.closed_at})))return null;t.sort((function(e,t){return new Date(e.closed_at)-new Date(t.closed_at)}));for(var n=0,a=0;a<t.length;a++)if((n+=t[a].subtotal||0)>s)return new Date(t[a].closed_at).getTime();return null}(n),null!=u&&(e.forEach((function(e){var n=t.filter((function(t){return t.cast_id===e.id}));n.length&&n.every((function(e){return e.clock_out&&new Date(e.clock_out).getTime()<u}))&&(p[e.id]=!0)})),m=function(e){return p[e]?i:r}));var y=function(e,t,n){var a=I(t);function i(e){return e&&n?n(e):a}var r={},s={},c=0;function o(e,t,n){e?(r[e]=(r[e]||0)+t,(s[e]=s[e]||[]).push({name:n,amount:t})):c+=t}return(e||[]).forEach((function(e){var t=null!=e.back_override&&e.back_override>=0;if("rate"===e.back_type){var n=L(e)*e.qty,a=e.back_label||e.name+" ×"+e.qty+(t?"（手動）":""),r=(e.helper_cast_ids||[]).filter((function(t,n,a){return t&&t!==e.cast_id&&a.indexOf(t)===n}));if(e.cast_id&&r.length){var s=r.length+1,d=a+"（"+s+"人で割り）";[e.cast_id].concat(r).forEach((function(a){o(a,t?e.back_override/s:n*i(a)/s,d)}))}else o(e.cast_id,t?e.back_override:n*i(e.cast_id),a)}else if("fixed"===e.back_type){var l=t?e.back_override:(e.back_fixed||0)*e.qty,u=(e.helper_cast_ids||[]).filter((function(t,n,a){return t&&t!==e.cast_id&&a.indexOf(t)===n}));if(!e.cast_id)return void(c+=l);if(0===u.length)return void o(e.cast_id,l,e.name+" ×"+e.qty);o(e.cast_id,l/2,e.name+" ×"+e.qty+"（メイン）"),u.forEach((function(t){o(t,l/2/u.length,e.name+" ×"+e.qty+"（ヘルプ）")}))}})),Object.keys(r).forEach((function(e){r[e]=Math.round(r[e])})),{rate:a,byCast:r,details:s,unassigned:Math.round(c)}}(d,o,m),h=[];return e.forEach((function(e){var n=t.filter((function(t){return t.cast_id===e.id})),i=B(n,a),r=y.byCast[e.id]||0;if(0!==n.length||0!==r){var s=c?c(e):e.hourly_wage,o=function(e,t){return Math.floor(e*(t||0)/60)}(i,s);h.push({cast:e,wage:s,minutes:i,hourly:o,back:r,total:o+r,openShift:n.some((function(e){return!e.clock_out})),leftBeforeHigh:!!p[e.id],details:y.details[e.id]||[]})}})),{daySales:o,rate:y.rate,crossAt:u,rows:h,unassigned:y.unassigned}}if(window.supabase&&window.supabase.createClient){var M="https://qpgtgcttlfmfmxiuqqjn.supabase.co",S="sb_publishable_NMFhqlx3A_QrAH5wkVYyag_iIVDcVy5",T="mofunosu-kaikei-pin",C=me(""),H=[{id:"cash",label:"現金",color:"var(--series-1)"},{id:"credit",label:"クレジット",color:"var(--series-2)"},{id:"paypay",label:"PayPay",color:"var(--series-3)"},{id:"other",label:"その他",color:"var(--series-4)"},{id:"base",label:"BASE",color:"var(--series-2)"}],D=[],A=[],N=[],P={open:[],completed:[],purchases:[],attendance:[]},O=fe(),j=[],z="screen-tables",U="day",R=null,F=null,K=null,Q="staff",G=document.getElementById("newDiscKind");G.addEventListener("change",(function(){document.getElementById("newDiscAmount").style.display="yen"===G.value?"":"none"})),document.getElementById("addDiscBtn").addEventListener("click",(async function(){var e=document.getElementById("newDiscName").value.trim(),t=G.value,n=parseInt(document.getElementById("newDiscAmount").value,10);if(e)if("yen"===t&&(isNaN(n)||n<=0))be("金額を入力してください");else{var a=N.reduce((function(e,t){return Math.max(e,t.sort||0)}),0),i=await C.from("mf_discounts").insert({name:e,kind:t,amount:"yen"===t?n:0,sort:a+1});if(i.error)return console.warn(i.error),void be("追加に失敗しました");document.getElementById("newDiscName").value="",document.getElementById("newDiscAmount").value="",await He(),be("割引を追加しました")}else be("割引名を入力してください")}));var V=document.querySelectorAll(".tab-btn");V.forEach((function(e){e.addEventListener("click",(function(){V.forEach((function(e){e.classList.remove("active")})),e.classList.add("active"),document.querySelectorAll(".screen").forEach((function(e){e.classList.remove("active")})),document.getElementById(e.dataset.screen).classList.add("active"),"screen-summary"===(z=e.dataset.screen)&&st()}))}));var Y=document.getElementById("dayPicker");Y.value=O,Y.addEventListener("change",(async function(){O=Y.value||fe(),await Ne(O)}));var J=document.getElementById("orderOverlay"),W=document.getElementById("orderLabelInput"),X=document.getElementById("orderCustomerInput"),$={};document.getElementById("closeOrderSheet").addEventListener("click",Ke),J.addEventListener("click",(function(e){e.target===J&&Ke()})),W.addEventListener("input",(function(){var e=Me(R);e&&(e.label=W.value,Ue("label",e.id,{label:e.label}))})),X.addEventListener("input",(function(){var e=Me(R);e&&(e.customer_name=X.value,X.classList.toggle("missing",!X.value.trim()),Ue("cust",e.id,{customer_name:e.customer_name}))}));var Z=!1;document.getElementById("deleteOrderBtn").addEventListener("click",(function(){var e=Me(R);e&&dt("「"+Se(e)+"」を削除します。よろしいですか？","削除する",(async function(){(await C.from("mf_orders").delete().eq("id",e.id)).error?be("削除に失敗しました"):(J.classList.remove("active"),R=null,await Ne(O),be("削除しました"))}))}));var ee=document.getElementById("castOverlay"),te=null;document.getElementById("castPickOkBtn").addEventListener("click",$e),document.getElementById("closeCastSheet").addEventListener("click",(function(){ee.classList.remove("active"),te=null}));var ne=document.getElementById("payOverlay");document.getElementById("checkoutBtn").addEventListener("click",(function(){var e=Me(R);if(e){if(!(e.customer_name||"").trim())return X.classList.add("missing"),X.focus(),void be("お客様名を入力してください");if("special"!==e.plan||e.special_price>0)if(!e.companion||e.companion_cast_id){var t=E(e,new Date);if(!(t<=0)||(e.discounts||[]).length||e.disc_custom>0){var n=e.items.filter((function(e){return"none"!==e.back_type&&!e.cast_id})).length;F=null,document.getElementById("payBreakdown").innerHTML=Ye(t,e)+(n?'<div class="tr" style="color:var(--status-critical)"><span>⚠ キャスト未選択のバック対象が '+n+" 件あります</span></div>":""),document.getElementById("payAmount").textContent=he(k(e,t));var a=document.getElementById("payMethodButtons");a.innerHTML="";var i=!!(l[e.plan]||l.none).noTax;H.filter((function(e){return i?"base"===e.id:"base"!==e.id})).forEach((function(e){var t=document.createElement("button");t.textContent=e.label,t.addEventListener("click",(function(){F=e.id,a.querySelectorAll("button").forEach((function(e){e.classList.remove("selected")})),t.classList.add("selected")})),a.appendChild(t)})),ne.classList.add("active")}else be("プランかメニューを追加してください")}else be("同伴したキャストを選んでください");else be("特別初回セットの料金を入力してください")}})),document.getElementById("closePaySheet").addEventListener("click",(function(){ne.classList.remove("active")})),ne.addEventListener("click",(function(e){e.target===ne&&ne.classList.remove("active")})),document.getElementById("confirmPayBtn").addEventListener("click",(async function(){if(F){var e=Me(R);if(e){var t=new Date,n=_(e,t),a=E(e,t),i=await C.from("mf_orders").update({status:"completed",payment_method:F,ext_count:"nomi"===n.info.plan.type?n.info.extUsed:null,subtotal:a,total:k(e,a),closed_at:t.toISOString()}).eq("id",e.id);if(i.error)return console.warn(i.error),void be("会計に失敗しました");ne.classList.remove("active"),J.classList.remove("active"),R=null,await Ne(O),be("会計が完了しました")}}else be("支払い方法を選択してください")})),document.getElementById("manualAddBtn").addEventListener("click",(async function(){var e=document.getElementById("manualCast").value,t=document.getElementById("manualIn").value,n=document.getElementById("manualOut").value;e?t?(await C.from("mf_attendance").insert({cast_id:e,business_day:O,clock_in:ve(O,t),clock_out:n?ve(O,n):null})).error?be("追加に失敗しました"):(await Ne(O),be("勤務記録を追加しました")):be("出勤時刻を入力してください"):be("キャストを選んでください")})),document.getElementById("addCastBtn").addEventListener("click",(async function(){var e=document.getElementById("newCastName"),t=document.getElementById("newCastWage");if(e.value.trim()){var n=await C.from("mf_casts").insert({name:e.value.trim(),sort:A.length}).select().single();if(n.error)return console.warn(n.error),void be("登録に失敗しました");var a=await De(n.data.id,Math.max(0,parseInt(t.value,10)||0));a.error&&(console.warn(a.error),be("時給の保存に失敗しました")),e.value="",t.value="",await Ce(),be("キャストを登録しました")}else be("キャスト名を入力してください")}));var ae=document.getElementById("newItemBack");ae.addEventListener("change",(function(){document.getElementById("newItemBackFixed").style.display="fixed"===ae.value?"":"none"})),document.getElementById("addMenuItemBtn").addEventListener("click",(async function(){var e=document.getElementById("newItemName").value.trim(),t=parseInt(document.getElementById("newItemPrice").value,10),n=document.getElementById("newItemCat").value.trim()||"その他",a=ae.value,i="fixed"===a?Math.max(0,parseInt(document.getElementById("newItemBackFixed").value,10)||0):0;if(e)if(isNaN(t)||t<0)be("価格を入力してください");else{var r=D.reduce((function(e,t){return Math.max(e,t.sort||0)}),0);(await C.from("mf_menu_items").insert({name:e,price:t,category:n,back_type:a,back_fixed:i,sort:r+1})).error?be("追加に失敗しました"):(document.getElementById("newItemName").value="",document.getElementById("newItemPrice").value="",await Te(),be("メニューを追加しました"))}else be("商品名を入力してください")})),["newPurchaseUnitPrice","newPurchaseQty"].forEach((function(e){document.getElementById(e).addEventListener("input",tt)})),document.getElementById("newPurchaseTaxRate").addEventListener("change",tt),document.getElementById("addPurchaseBtn").addEventListener("click",(async function(){var e=document.getElementById("newPurchaseName").value.trim(),t=parseInt(document.getElementById("newPurchaseUnitPrice").value,10),n=Math.max(1,parseInt(document.getElementById("newPurchaseQty").value,10)||1),a=8===parseInt(document.getElementById("newPurchaseTaxRate").value,10)?8:10;e?isNaN(t)||t<0?be("単価を入力してください"):(await C.from("mf_purchases").insert({business_day:O,name:e,unit_price:t,qty:n,tax_rate:a,amount:et(t,n,a),category:document.getElementById("newPurchaseCat").value.trim()||"その他"})).error?be("記録に失敗しました"):(document.getElementById("newPurchaseName").value="",document.getElementById("newPurchaseUnitPrice").value="",document.getElementById("newPurchaseQty").value="1",tt(),await Ne(O),be("仕入れを記録しました")):be("品名を入力してください")})),document.getElementById("summaryModeToggle").addEventListener("click",(function(e){var t=e.target.closest(".mode-btn");t&&(U=t.dataset.mode,document.querySelectorAll("#summaryModeToggle .mode-btn").forEach((function(e){e.classList.toggle("active",e===t)})),document.getElementById("monthPickerRow").style.display="month"===U?"inline-flex":"none",st())}));var ie=document.getElementById("monthPicker");ie.value=O.slice(0,7),ie.addEventListener("change",st);var re=document.getElementById("confirmOverlay");document.getElementById("confirmCancelBtn").addEventListener("click",(function(){re.classList.remove("active"),K=null})),document.getElementById("confirmOkBtn").addEventListener("click",(function(){re.classList.remove("active");var e=K;K=null,e&&e()}));var se=null,ce=document.getElementById("lockScreen"),oe=document.getElementById("lockPinInput"),de=document.getElementById("lockErrMsg"),le=document.getElementById("lockSubmitBtn");document.getElementById("logoutBtn").addEventListener("click",(function(){dt("ログアウトして、合言葉の入力画面に戻りますか？","ログアウト",(function(){try{localStorage.removeItem(T)}catch(e){}location.reload()}))})),document.getElementById("pinChangeBtn").addEventListener("click",(function(){var e=document.getElementById("pinChangeRole").value,t=document.getElementById("pinChangeOld").value.normalize("NFKC").trim(),n=document.getElementById("pinChangeNew").value.normalize("NFKC").trim(),a=document.getElementById("pinChangeNew2").value.normalize("NFKC").trim();t?n.length<4?be("新しい合言葉は4文字以上にしてください"):n===a?dt(("admin"===e?"管理者":"スタッフ")+"の合言葉を変えますか？","変える",(async function(){var a=document.getElementById("pinChangeBtn");a.disabled=!0;try{var i=await C.rpc("mf_change_pin",{p_role:e,p_old_admin:t,p_new:n});if(i.error)return void be("変えられませんでした。ネット接続をご確認ください。");var r={wrong_admin:"今の管理者の合言葉が違います",too_short:"新しい合言葉は4文字以上にしてください",same_as_other:"もう一方の合言葉と同じにはできません",bad_role:"変えられませんでした"}[i.data];if("ok"!==i.data)return void be(r||"変えられませんでした");if(["pinChangeOld","pinChangeNew","pinChangeNew2"].forEach((function(e){document.getElementById(e).value=""})),"admin"===e){try{localStorage.setItem(T,n)}catch(e){}be("管理者の合言葉を変えました。入り直します"),setTimeout((function(){location.reload()}),1200)}else be("スタッフの合言葉を変えました")}finally{a.disabled=!1}})):be("新しい合言葉が2回で違います"):be("今の管理者の合言葉を入れてください")})),le.addEventListener("click",(function(){var e=oe.value.normalize("NFKC").trim();e?ut(e):de.textContent="合言葉を入力してください"})),oe.addEventListener("keydown",(function(e){"Enter"!==e.key||e.isComposing||229===e.keyCode||le.click()})),async function(){var e=null;try{e=localStorage.getItem(T)}catch(e){}e&&await ut(e)||(ce.classList.remove("hidden"),setTimeout((function(){oe.focus()}),50))}()}else document.body.innerHTML='<div style="padding:32px 20px;text-align:center;font-family:system-ui,sans-serif">📡<br><b>読み込みに失敗しました</b><br>インターネット接続をご確認のうえ、再読み込みしてください。</div>';function ue(e){return/^[\x20-\x7e]*$/.test(e=e||"")?e:"hex:"+Array.from((new TextEncoder).encode(e)).map((function(e){return e.toString(16).padStart(2,"0")})).join("")}function me(e){return window.supabase.createClient(M,S,{global:{headers:{"x-app-pin":ue(e)}}})}function pe(e){return(""+e).padStart(2,"0")}function fe(){var t=new Date;return t.getHours()<e&&(t=new Date(t.getTime()-864e5)),function(e){return e.getFullYear()+"-"+pe(e.getMonth()+1)+"-"+pe(e.getDate())}(t)}function ve(t,n){var a=(n||"00:00").split(":"),i=parseInt(a[0],10)||0,r=parseInt(a[1],10)||0,s=new Date(t+"T00:00:00");return i<e&&s.setDate(s.getDate()+1),s.setHours(i,r,0,0),s.toISOString()}function ye(e){if(!e)return"";var t=new Date(e);return pe(t.getHours())+":"+pe(t.getMinutes())}function he(e){return"¥"+Math.round(e).toLocaleString("ja-JP")}function ge(e){return Math.floor(e/60)+":"+pe(e%60)}function _e(e){var t=document.createElement("div");return t.textContent=null==e?"":String(e),t.innerHTML}function be(e){var t=document.getElementById("toast");t.textContent=e,t.classList.add("show"),clearTimeout(be._tm),be._tm=setTimeout((function(){t.classList.remove("show")}),1800)}function Ee(e){document.getElementById("syncDot").className="sync-dot"+(e?" "+e:"")}function we(){return"admin"===Q}function xe(e){return A.find((function(t){return t.id===e}))}function ke(e){var t=xe(e);return t?t.name:"（削除済み）"}function Ie(){return A.filter((function(e){return e.active}))}function Le(e){return P.attendance.some((function(t){return t.cast_id===e&&!t.clock_out}))}function Be(e){return P.attendance.some((function(t){return t.cast_id===e}))}function qe(e){return e.items=(e.mf_order_items||[]).slice().sort((function(e,t){return(e.created_at||"").localeCompare(t.created_at||"")})),e}function Me(e){return P.open.find((function(t){return t.id===e}))||P.completed.find((function(t){return t.id===e}))}function Se(e){return(e.label||"")+(e.customer_name?" ・ "+e.customer_name:"")}async function Te(){var e,t=await C.from("mf_menu_items").select("*").order("sort").order("created_at");if(t.error)return console.warn(t.error),void Ee("err");D=t.data||[],(e=document.getElementById("menuEditList")).innerHTML="",0!==D.length?D.forEach((function(t){var n=document.createElement("div");function a(e){return C.from("mf_menu_items").update(e).eq("id",t.id).then(Te)}n.className="edit-row",n.innerHTML='<input type="text" data-f="name" value="'+_e(t.name)+'"><input type="number" data-f="price" value="'+t.price+'" min="0" step="100"><input type="text" data-f="category" value="'+_e(t.category)+'" style="flex:0 0 96px;min-width:0"><select data-f="back"><option value="none">バックなし</option><option value="rate">％バック</option><option value="fixed">固定バック</option></select>'+("fixed"===t.back_type?'<input type="number" data-f="fixed" value="'+t.back_fixed+'" min="0" step="1000">':"")+("none"!==t.back_type?'<label style="font-size:12px;font-weight:700;color:var(--text-secondary);display:flex;align-items:center;gap:4px"><input type="checkbox" data-f="adj"'+(t.back_adjustable?" checked":"")+">バック手動調整</label>":"")+'<button class="icon-btn" data-act="del">🗑</button>',n.querySelector('[data-f="back"]').value=t.back_type,n.querySelector('[data-f="name"]').addEventListener("change",(function(e){a({name:e.target.value||t.name})})),n.querySelector('[data-f="price"]').addEventListener("change",(function(e){a({price:Math.max(0,parseInt(e.target.value,10)||0)})})),n.querySelector('[data-f="category"]').addEventListener("change",(function(e){a({category:e.target.value||"その他"})})),n.querySelector('[data-f="back"]').addEventListener("change",(function(e){a({back_type:e.target.value,back_fixed:"fixed"===e.target.value?t.back_fixed||1e4:0})}));var i=n.querySelector('[data-f="adj"]');i&&i.addEventListener("change",(function(e){a({back_adjustable:e.target.checked})}));var r=n.querySelector('[data-f="fixed"]');r&&r.addEventListener("change",(function(e){a({back_fixed:Math.max(0,parseInt(e.target.value,10)||0)})})),n.querySelector('[data-act="del"]').addEventListener("click",(function(){dt("「"+t.name+"」を削除します。よろしいですか？（過去の会計記録は残ります）","削除する",(async function(){await C.from("mf_menu_items").delete().eq("id",t.id),await Te()}))})),e.appendChild(n)})):e.innerHTML='<div class="empty-state">メニューがありません</div>',R&&Qe()}async function Ce(){var e=await C.from("mf_casts").select("*").order("sort").order("created_at");if(e.error)return console.warn(e.error),void Ee("err");if((A=e.data||[]).forEach((function(e){e.hourly_wage=0})),we()){var t=await C.from("mf_cast_wages").select("cast_id, hourly_wage");t.error&&(console.warn(t.error),be("時給の取得に失敗しました")),(t.data||[]).forEach((function(e){var t=xe(e.cast_id);t&&(t.hourly_wage=e.hourly_wage)}));var n=await C.from("mf_cast_wage_history").select("cast_id, hourly_wage, effective_from");n.error?(console.warn(n.error),j=[]):j=n.data||[]}else j=[];Ze(),"screen-summary"===z&&st()}async function He(){var e,t=await C.from("mf_discounts").select("*").order("sort").order("created_at");if(t.error)return console.warn(t.error),void Ee("err");N=t.data||[],(e=document.getElementById("discEditList"))&&(e.innerHTML="",0!==N.length?N.forEach((function(t){var n=document.createElement("div");function a(e){return C.from("mf_discounts").update(e).eq("id",t.id).then((function(e){return e.error?(console.warn(e.error),be("保存に失敗しました")):be("割引を更新しました"),He()}))}n.className="edit-row",n.style.opacity=t.active?"1":".5",n.innerHTML='<input type="text" data-f="name" value="'+_e(t.name)+'"><select data-f="kind"><option value="yen">金額を引く</option><option value="free_hour">1時間無料</option></select>'+("yen"===t.kind?'<span style="font-size:12px;font-weight:700;color:var(--text-muted)">¥</span><input type="number" data-f="amount" value="'+t.amount+'" min="0" step="100">':"")+'<button class="btn btn-outline btn-sm" data-act="toggle">'+(t.active?"使用中":"停止中")+'</button><button class="icon-btn" data-act="del">🗑</button>',n.querySelector('[data-f="kind"]').value=t.kind,n.querySelector('[data-f="name"]').addEventListener("change",(function(e){a({name:e.target.value.trim()||t.name})})),n.querySelector('[data-f="kind"]').addEventListener("change",(function(e){a({kind:e.target.value,amount:"yen"===e.target.value?t.amount||1e3:0})}));var i=n.querySelector('[data-f="amount"]');i&&i.addEventListener("change",(function(e){a({amount:Math.max(0,parseInt(e.target.value,10)||0)})})),n.querySelector('[data-act="toggle"]').addEventListener("click",(function(){a({active:!t.active})})),n.querySelector('[data-act="del"]').addEventListener("click",(function(){dt("割引「"+t.name+"」を削除しますか？（過去の会計の割引記録は残ります）","削除する",(async function(){(await C.from("mf_discounts").delete().eq("id",t.id)).error&&be("削除に失敗しました"),await He()}))})),e.appendChild(n)})):e.innerHTML='<div class="empty-state">割引がありません</div>'),R&&Ve()}async function De(e,t){var n=(new Date).toISOString(),a=await C.from("mf_cast_wages").upsert({cast_id:e,hourly_wage:t,updated_at:n});return a.error?a:C.from("mf_cast_wage_history").upsert({cast_id:e,hourly_wage:t,effective_from:fe(),updated_at:n},{onConflict:"cast_id,effective_from"})}function Ae(e){return function(t){return function(e,t,n,a){var i=(e||[]).filter((function(e){return e.cast_id===t})).sort((function(e,t){return e.effective_from<t.effective_from?-1:e.effective_from>t.effective_from?1:0}));if(!i.length)return a||0;var r=i[0].hourly_wage;return i.forEach((function(e){e.effective_from<=n&&(r=e.hourly_wage)})),r||0}(j,t.id,e,t.hourly_wage)}}async function Ne(e){var t=await Promise.all([C.from("mf_orders").select("*, mf_order_items(*)").eq("business_day",e).order("opened_at"),C.from("mf_purchases").select("*").eq("business_day",e).order("created_at"),C.from("mf_attendance").select("*").eq("business_day",e).order("clock_in")]),n=t[0].error||t[1].error||t[2].error;if(n)return console.warn(n),Ee("err"),void be("データの取得に失敗しました");Ee("ok");var a=(t[0].data||[]).map(qe);P.open=a.filter((function(e){return"open"===e.status})),P.completed=a.filter((function(e){return"completed"===e.status})),P.purchases=t[1].data||[],P.attendance=t[2].data||[],je(),function(){var e=P.purchases.reduce((function(e,t){return e+t.amount}),0);document.getElementById("purchaseTotal").textContent=he(e);var t=document.getElementById("purchaseList");t.innerHTML="",0!==P.purchases.length?P.purchases.slice().reverse().forEach((function(e){var n=document.createElement("div");n.className="edit-row",n.innerHTML='<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">'+_e(e.name)+"（"+(e.tax_rate||10)+'%）</div><div style="font-size:11px;color:var(--text-muted)">'+_e(e.category||"その他")+(e.qty>1?" ・ "+he(e.unit_price)+"×"+e.qty:"")+"</div></div><strong>"+he(e.amount)+'</strong><button class="icon-btn" data-act="del">🗑</button>',n.querySelector('[data-act="del"]').addEventListener("click",(function(){dt("「"+e.name+"」の仕入れ記録を削除しますか？","削除する",(async function(){await C.from("mf_purchases").delete().eq("id",e.id),await Ne(O)}))})),t.appendChild(n)})):t.innerHTML='<div class="empty-state">まだ仕入れの記録がありません</div>'}(),Ze(),R&&(Me(R)?Ve():(document.getElementById("orderOverlay").classList.remove("active"),R=null)),"screen-summary"===z&&"day"===U&&ct()}function Pe(e){var t=D.find((function(t){return t.id===e.menu_item_id}));return!(!t||"Amusement"!==t.category)}function Oe(e){return(e.items||[]).reduce((function(e,t){return e+(Pe(t)?t.qty:0)}),0)}function je(){!function(){var e=document.getElementById("daySalesCard");if(e){var t=P.completed||[],n=t.filter((function(e){return!(l[e.plan]||l.none).noTax})),a=t.filter((function(e){return(l[e.plan]||l.none).noTax})),i=n.reduce((function(e,t){return e+(t.total||0)}),0),r=n.reduce((function(e,t){return e+(t.subtotal||0)}),0),s=a.reduce((function(e,t){return e+(t.subtotal||0)}),0),c=O===fe()?"今日":O.slice(5).replace("-","/");e.innerHTML='<div class="stat-tiles" style="margin-bottom:12px">'+nt(c+"の売上（税サ込）",he(i))+nt(c+"の売上（税サ抜）",he(r))+nt("会計済み",n.length+"件")+(a.length?nt("BASE（税サ抜）",he(s)+"／"+a.length+"件"):"")+"</div>"}}();var e=document.getElementById("activeTablesGrid");e.innerHTML="";var t=new Date;P.open.forEach((function(n){var a=_(n,t),i=E(n,t),r="";if("nomi"===a.info.plan.type&&a.info.suggested>(null==n.ext_count?-1:n.ext_count)&&a.info.suggested>0&&(r="延長 目安"+a.info.suggested+"回"),y.indexOf(n.plan)>=0){var s=Math.floor(a.info.elapsed/60)+1;Oe(n)<s&&(r="Amusement "+Oe(n)+"/"+s+"時間目")}var c=b(n,t,Pe);c.short&&(r="アミュ未注文（"+c.count+"/"+c.required+"）");var o=document.createElement("div");o.className="table-card",o.innerHTML='<div class="label">'+_e(n.label||"")+" "+(n.customer_name?'<span class="cname">'+_e(n.customer_name)+"</span>":'<span style="color:var(--status-critical);font-size:12px">名前未入力</span>')+(n.companion?'<span class="tag-dohan">同伴'+(n.companion_cast_id?"・"+_e(ke(n.companion_cast_id)):"")+"</span>":"")+'</div><div class="meta">'+_e(a.info.plan.short)+" ・ "+(n.guests||1)+"名 ・ "+ye(n.entered_at)+"〜（"+ge(a.info.elapsed)+"）</div>"+(r?'<div class="warn">⚠ '+_e(r)+"</div>":"")+'<div class="amount">'+he(k(n,i))+"</div>",o.addEventListener("click",(function(){Fe(n.id)})),e.appendChild(o)}));var n=document.createElement("div");n.className="add-card",n.innerHTML='<span class="ic">＋</span><span>新しいお客様</span>',n.addEventListener("click",ze),e.appendChild(n)}async function ze(){var e=P.open.length+P.completed.length+1,t=O===fe()?(new Date).toISOString():ve(O,"20:00"),n=await C.from("mf_orders").insert({business_day:O,label:e+"組目",status:"open",plan:"charge",guests:1,entered_at:t}).select().single();if(n.error)return console.warn(n.error),void be("追加に失敗しました");await Ne(O),Fe(n.data.id)}function Ue(e,t,n){clearTimeout($[e]),$[e]=setTimeout((function(){C.from("mf_orders").update(n).eq("id",t).then((function(e){e.error&&be("保存に失敗しました")}))}),500)}async function Re(e){var t=Me(R);if(t){Object.assign(t,e),Ve(),je();var n=await C.from("mf_orders").update(e).eq("id",t.id);n.error&&(console.warn(n.error),be("保存に失敗しました"),await Ne(O))}}function Fe(e){R=e;var t=Me(e);t&&(W.value=t.label||"",X.value=t.customer_name||"",X.classList.toggle("missing",!X.value.trim()),Qe(),Ve(),J.classList.add("active"))}function Ke(){J.classList.remove("active"),R=null,je()}function Qe(){var e=document.getElementById("menuPicker");e.innerHTML="";var t=Me(R);if(Z=!(!t||!x(t)),0!==D.length){var n={},a=[],i=Me(R),r=!(!i||!(l[i.plan]||l.none).noTax);D.forEach((function(e){var t=e.category||"その他";t===m===r&&(n[t]||(n[t]=[],a.push(t)),n[t].push(e))})),0!==a.length?a.forEach((function(t){var a=document.createElement("div");a.className="menu-cat",a.textContent=t,e.appendChild(a);var i=document.createElement("div");i.className="menu-grid",n[t].forEach((function(e){var t=document.createElement("button");t.className="menu-item-btn";var n="rate"===e.back_type?null!=e.back_price&&e.back_price!==e.price?"％バック（"+he(e.back_price)+"で計算）":"％バック":"fixed"===e.back_type?"固定バック "+he(e.back_fixed):"";t.innerHTML='<span class="n">'+_e(e.name)+'</span><span class="p">'+he(e.price)+"</span>"+(n?'<span class="b">'+n+"</span>":""),t.addEventListener("click",(function(){!async function(e){"none"!==e.back_type?Je({fixed:"fixed"===e.back_type,split:!!e.back_splittable&&"rate"===e.back_type,title:e.name},(function(t,n){Ge(e,t,n)})):await Ge(e,null,[])}(e)})),i.appendChild(t)})),e.appendChild(i)})):e.innerHTML='<div class="empty-state">'+(r?"BASEの商品が未登録です（メニューのカテゴリを「BASE」にして登録）":"メニューが未登録です")+"</div>"}else e.innerHTML='<div class="empty-state">メニューが未登録です</div>'}async function Ge(e,t,n){var a=Me(R);if(a){var i,r=0===n.length&&a.items.find((function(n){return n.menu_item_id===e.id&&(n.cast_id||null)===(t||null)&&(!n.helper_cast_ids||0===n.helper_cast_ids.length)}));if((i=r?await C.from("mf_order_items").update({qty:r.qty+1}).eq("id",r.id):await C.from("mf_order_items").insert({order_id:a.id,menu_item_id:e.id,name:e.name,price:e.price,qty:1,back_type:e.back_type,back_fixed:e.back_fixed||0,cast_id:t,helper_cast_ids:n})).error)return console.warn(i.error),void be("追加に失敗しました");be(e.name+(t?"（"+ke(t)+"）":"")+" を追加"),await Ne(O)}}function Ve(){var e=Me(R);if(e){x(e)!==Z&&Qe(),function(e){var t=new Date,n=_(e,t),a=document.getElementById("planCard"),i='<div class="row" style="display:block"><div class="rl" style="margin-bottom:6px">プラン</div><div class="chips">'+(u.indexOf(e.plan)>=0||!l[e.plan]?u:u.concat([e.plan])).map((function(t){var n=l[t];return'<button class="chip'+("初回"===n.group?" brown":"")+(e.plan===t?" selected":"")+'" data-plan="'+t+'">'+_e(n.label)+"</button>"})).join("")+'</div></div><div class="row"><span class="rl">人数</span><div class="qty-stepper"><button data-g="-1">−</button><span class="qty">'+(e.guests||1)+'</span><button data-g="1">＋</button></div></div><div class="row"><span class="rl">入店時刻</span><span class="rv"><input type="time" id="enteredInput" value="'+ye(e.entered_at)+'">　経過 '+ge(n.info.elapsed)+"</span></div>";if("special"===n.info.plan.type&&(i+='<div class="ext-box"><div class="guide">特別初回セットの内容と料金を入力してください</div><div class="ctrl"><span class="rl">内容</span><input type="text" id="specialNameInput" value="'+_e(e.special_name||"")+'" placeholder="例: 特別初回（ボトル付き）" style="flex:1;min-width:0;border:1px solid var(--gridline);border-radius:8px;padding:6px 8px;font-size:14px;background:var(--surface-1);color:var(--text-primary)"></div><div class="ctrl"><span class="rl">1人あたりの料金</span><span class="rv">¥ <input type="number" id="specialPriceInput" min="0" step="100" value="'+(e.special_price||"")+'" placeholder="0" style="width:96px;border:1px solid var(--gridline);border-radius:8px;padding:6px 8px;font-size:15px;font-weight:700;background:var(--surface-1);color:var(--text-primary)"></span></div></div>'),"first_set"===e.plan){var r=b(e,t,Pe),s=h-n.info.elapsed;i+='<div class="ext-box"><div class="guide">初回もふもふセットは、入店1時間後から1時間ごとにAmusementのご注文が必要です。<br>'+(r.active?"1時間後からのAmusement <b>"+r.count+"件</b> ／ 必要 <b>"+r.required+"件</b>"+(r.short?'　<span style="color:var(--status-critical);font-weight:800">⚠ アミュ未注文</span>':" ✓"):"あと <b>"+(s>=60?Math.floor(s/60)+"時間"+pe(s%60)+"分":s+"分")+"</b> で確認が始まります")+"</div></div>"}var o=e.companion_cast_id?ke(e.companion_cast_id):"";if(i+='<div class="row"><span class="rl">同伴<br><span class="small-note">同伴料 '+he(f)+"・同伴キャストにバック "+he(v)+'（固定）</span></span><label class="switch"><input type="checkbox" id="companionInput"'+(e.companion?" checked":"")+"><span></span></label></div>",e.companion&&(i+='<div class="row" style="display:block"><div class="rl" style="margin-bottom:6px">同伴したキャスト'+(o?"":'　<span style="color:var(--status-critical)">（選んでください）</span>')+'</div><div class="chips">'+Ie().map((function(t){return'<button class="chip'+(e.companion_cast_id===t.id?" selected":"")+'" data-comp="'+t.id+'">'+_e(t.name)+"</button>"})).join("")+"</div></div>"),"nomi"===n.info.plan.type){var d=null!=e.ext_count,m=n.info.elapsed-c;i+='<div class="row"><span class="rl">飲み放題UpGrade（+¥1,000／延長+¥500）</span><label class="switch"><input type="checkbox" id="upgradeInput"'+(e.upgrade?" checked":"")+'><span></span></label></div><div class="ext-box"><div class="guide">延長（30分 ¥1,500／人・区切りから5分はおまけ）　アプリの目安：<b>'+n.info.suggested+"回</b>"+(m>0?"（"+m+"分超過）":"（基本1時間内・残り"+-m+"分）")+'</div><div class="ctrl"><span class="rl">請求する回数</span><div class="qty-stepper"><button class="brown" data-ext="-1">−</button><span class="qty">'+n.info.extUsed+'</span><button class="brown" data-ext="1">＋</button></div></div><div class="ctrl"><span class="'+(d?"manual-tag":"auto-tag")+'">'+(d?"✋ 手動で調整中（時間が経っても自動では増えません）":"⏱ 自動（時間に合わせて増えます）")+"</span>"+(d?'<button class="link-btn" id="extAutoBtn">目安に戻す</button>':"")+"</div></div>"}else if(y.indexOf(e.plan)>=0){var p=Math.floor(n.info.elapsed/60)+1,g=Oe(e);i+='<div class="ext-box"><div class="guide">'+_e(n.info.plan.short)+"は入店から1時間ごとに1回以上Amusementのご注文が必要です。<br>現在 <b>"+p+"時間目</b> ／ Amusement <b>"+g+"件</b>"+(g<p?'　<span style="color:var(--status-critical)">⚠ 不足</span>':" ✓")+"</div></div>"}var E=e.guests||1;i+='<div class="disc-box"><div class="rl" style="margin-bottom:4px">🏷 割引（TAX・サービス料の前に引きます）</div>';var w=e.discounts||[],x=N.filter((function(e){return e.active})).map((function(e){return{id:e.id,name:e.name,kind:e.kind,amount:e.amount}}));w.forEach((function(e){e.qty>0&&!x.some((function(t){return t.id===e.id}))&&x.push(e)})),x.forEach((function(e){if("free_hour"!==e.kind||"nomi"===n.info.plan.type){var t=w.find((function(t){return t.id===e.id})),a=t?t.qty:0,r=_e(e.name)+("yen"===e.kind?"":'<br><span class="small-note">飲み放題の最初の1時間・人数分</span>');i+='<div class="row"><span class="rl">'+r+'</span><div class="qty-stepper"><button class="pink" data-disc="'+e.id+'" data-step="-1">−</button><span class="qty">'+a+("free_hour"===e.kind?"名":"")+'</span><button class="pink" data-disc="'+e.id+'" data-step="1">＋</button></div></div>'}})),i+='<div class="row"><span class="rl">その他の値引き（金額を入力）</span><span class="rv">¥ <input type="number" id="discCustomInput" min="0" step="100" value="'+(e.disc_custom||"")+'" placeholder="0" style="width:90px"></span></div></div>',a.innerHTML=i,a.querySelectorAll("[data-disc]").forEach((function(t){t.addEventListener("click",(function(){var n=x.find((function(e){return e.id===t.dataset.disc}));if(n){var a=(e.discounts||[]).map((function(e){return Object.assign({},e)})),i=a.find((function(e){return e.id===n.id}));i||(i={id:n.id,name:n.name,kind:n.kind,amount:n.amount,qty:0},a.push(i));var r="free_hour"===n.kind?E:99;i.qty=Math.min(r,Math.max(0,i.qty+parseInt(t.dataset.step,10))),Re({discounts:a.filter((function(e){return e.qty>0}))})}}))})),a.querySelector("#discCustomInput").addEventListener("change",(function(e){Re({disc_custom:Math.max(0,parseInt(e.target.value,10)||0)})})),a.querySelectorAll("[data-plan]").forEach((function(t){t.addEventListener("click",(function(){var n={plan:t.dataset.plan};"nomi"!==l[t.dataset.plan].type&&(n.upgrade=!1,n.ext_count=null,n.discounts=(e.discounts||[]).filter((function(e){return"free_hour"!==e.kind}))),Re(n)}))})),a.querySelectorAll("[data-g]").forEach((function(t){t.addEventListener("click",(function(){Re({guests:Math.max(1,(e.guests||1)+parseInt(t.dataset.g,10))})}))})),a.querySelector("#enteredInput").addEventListener("change",(function(t){t.target.value&&Re({entered_at:ve(e.business_day,t.target.value)})}));var k=a.querySelector("#specialNameInput");k&&k.addEventListener("change",(function(e){Re({special_name:e.target.value.trim()})}));var I=a.querySelector("#specialPriceInput");I&&I.addEventListener("change",(function(e){Re({special_price:Math.max(0,parseInt(e.target.value,10)||0)})})),a.querySelector("#companionInput").addEventListener("change",(function(e){Re(e.target.checked?{companion:!0}:{companion:!1,companion_cast_id:null})})),a.querySelectorAll("[data-comp]").forEach((function(e){e.addEventListener("click",(function(){Re({companion_cast_id:e.dataset.comp})}))}));var L=a.querySelector("#upgradeInput");L&&L.addEventListener("change",(function(){Re({upgrade:L.checked})})),a.querySelectorAll("[data-ext]").forEach((function(e){e.addEventListener("click",(function(){Re({ext_count:Math.max(0,n.info.extUsed+parseInt(e.dataset.ext,10))})}))}));var B=a.querySelector("#extAutoBtn");B&&B.addEventListener("click",(function(){Re({ext_count:null})}))}(e);var t=new Date,n=_(e,t),a=document.getElementById("orderLines");a.innerHTML="",n.lines.forEach((function(e){var t=document.createElement("div");t.className="order-row plan-line"+(e.discount?" discount-line":""),t.innerHTML='<div class="name">'+_e(e.name)+'</div><div class="line-total">'+(e.amount<0?"-"+he(-e.amount):he(e.amount))+"</div>",a.appendChild(t)})),e.items.forEach((function(e){var t=document.createElement("div");t.className="order-row";var n="";if("none"!==e.back_type){var r=e.cast_id?"🦊 "+ke(e.cast_id):"キャスト未選択";e.helper_cast_ids&&e.helper_cast_ids.length&&(r+=" ＋ "+e.helper_cast_ids.map(ke).join("・")+("rate"===e.back_type?"（"+(e.helper_cast_ids.length+1)+"人で割り）":"")),n='<br><button class="cast-tag'+(e.cast_id?"":" none")+'" data-act="cast">'+_e(r)+" ✎</button>";var s=D.find((function(t){return t.id===e.menu_item_id}));if(s&&s.back_adjustable){var c="fixed"===e.back_type?(e.back_fixed||0)*e.qty:Math.round(L(e)*e.qty*i);n+='<br><span class="back-adj">バック ¥<input type="number" data-act="backov" min="0" step="100" value="'+(null!=e.back_override?e.back_override:"")+'" placeholder="自動" title="空欄なら自動計算（目安 ¥'+c+'〜）">'+(null!=e.back_override?"手動":"自動")+"</span>"}}t.innerHTML='<div class="name">'+_e(e.name)+n+'</div><div class="qty-stepper"><button data-act="dec">−</button><span class="qty">'+e.qty+'</span><button data-act="inc">＋</button></div><div class="line-total">'+he(e.price*e.qty)+"</div>",t.querySelector('[data-act="inc"]').addEventListener("click",(async function(){await C.from("mf_order_items").update({qty:e.qty+1}).eq("id",e.id),await Ne(O)})),t.querySelector('[data-act="dec"]').addEventListener("click",(async function(){e.qty<=1?await C.from("mf_order_items").delete().eq("id",e.id):await C.from("mf_order_items").update({qty:e.qty-1}).eq("id",e.id),await Ne(O)}));var o=t.querySelector('[data-act="backov"]');o&&o.addEventListener("change",(async function(t){var n=""===t.target.value?null:Math.max(0,parseInt(t.target.value,10)||0),a=await C.from("mf_order_items").update({back_override:n}).eq("id",e.id);a.error?(console.warn(a.error),be("保存に失敗しました")):be(null==n?"バックを自動計算に戻しました":"バックを ¥"+n.toLocaleString()+" にしました"),await Ne(O)}));var d=t.querySelector('[data-act="cast"]');d&&d.addEventListener("click",(function(){var t=D.find((function(t){return t.id===e.menu_item_id}));Je({fixed:"fixed"===e.back_type,split:!(!t||!t.back_splittable)&&"rate"===e.back_type,title:e.name,main:e.cast_id,helpers:e.helper_cast_ids||[]},(async function(t,n){(await C.from("mf_order_items").update({cast_id:t,helper_cast_ids:n}).eq("id",e.id)).error&&be("変更に失敗しました"),await Ne(O)}))})),a.appendChild(t)})),0===n.lines.length&&0===e.items.length&&(a.innerHTML='<div class="empty-state">プランを選ぶか、メニューをタップしてください</div>');var r=E(e,t);document.getElementById("orderTotals").innerHTML=Ye(r,e),document.getElementById("orderTotal").textContent=he(k(e,r))}}function Ye(e,t){if((l[t&&t.plan]||l.none).noTax)return'<div class="tr"><span>BASEの売上（税サ抜）</span><span>'+he(e)+'</span></div><div class="tr"><span>BASEは消費税・サービス料を足しません</span><span></span></div>';var a=e*(100+n)/100;return'<div class="tr"><span>小計（税サ抜）</span><span>'+he(e)+'</span></div><div class="tr"><span>消費税10%＋サービス料15%</span><span>'+he(e*n/100)+'</span></div><div class="tr"><span>計算上の合計 → 100円切上</span><span>'+he(a)+" → "+he(w(e))+"</span></div>"}function Je(e,t){(te={fixed:!!e.fixed,split:!!e.split,main:e.main||null,helpers:(e.helpers||[]).slice(),onDone:t}).share=te.split&&te.helpers.length>0,document.getElementById("castPickTitle").textContent=e.title+"：誰のバック？",Xe(),ee.classList.add("active")}function We(e,t){var n=Le(e.id)?'<span class="tag">出勤中</span>':"";return'<button class="chip'+(t?" selected":"")+'" data-id="'+e.id+'">'+_e(e.name)+n+"</button>"}function Xe(){var e=document.getElementById("castPickBody"),t=Ie().slice().sort((function(e,t){return(Le(e.id)?0:Be(e.id)?1:2)-(Le(t.id)?0:Be(t.id)?1:2)}));if(0===t.length)e.innerHTML='<div class="empty-state">キャストが未登録です。「出勤」タブで登録してください。</div><button class="chip" data-none="1">キャストなしで追加</button>';else{var n="";te.split&&(n+='<div class="rl" style="font-size:13px;font-weight:800;margin:4px 0 8px">バックの付け方</div><div class="chips" style="margin-bottom:14px"><button class="chip brown'+(te.share?"":" selected")+'" data-mode="solo">1人でもらう</button><button class="chip brown'+(te.share?" selected":"")+'" data-mode="share">その場のキャストで割る</button></div>'),n+='<div class="rl" style="font-size:13px;font-weight:800;margin:4px 0 8px">'+(te.fixed?"① 選ばれたキャスト（バックの半分）":te.share?"① キャスト（1人目）":"キャスト")+'</div><div class="chips" id="mainChips">'+t.map((function(e){return We(e,te.main===e.id)})).join("")+'<button class="chip'+(null===te.main?" selected":"")+'" data-none="1">キャストなし</button></div>',te.share&&(n+='<div class="rl" style="font-size:13px;font-weight:800;margin:16px 0 4px">② 一緒に割るキャスト（全員で均等に分けます）</div><p class="hint" style="margin:0 0 8px">①と②で選んだキャスト全員で、バックを同じ金額ずつ分けます。</p><div class="chips" id="helperChips">'+t.filter((function(e){return e.id!==te.main})).map((function(e){return We(e,te.helpers.indexOf(e.id)>=0)})).join("")+"</div>"),te.fixed&&(n+='<div class="rl" style="font-size:13px;font-weight:800;margin:16px 0 4px">② 一緒に飲んだキャスト（残り半分を均等割り・いなければ選ばない）</div><p class="hint" style="margin:0 0 8px">誰も選ばなければ、①のキャストに全額入ります。</p><div class="chips" id="helperChips">'+t.filter((function(e){return e.id!==te.main})).map((function(e){return We(e,te.helpers.indexOf(e.id)>=0)})).join("")+"</div>"),e.innerHTML=n}e.querySelectorAll("#mainChips [data-id]").forEach((function(e){e.addEventListener("click",(function(){te.main=e.dataset.id,te.helpers=te.helpers.filter((function(e){return e!==te.main})),te.fixed||te.share?Xe():$e()}))})),e.querySelectorAll("[data-none]").forEach((function(e){e.addEventListener("click",(function(){te.main=null,te.helpers=[],!te.fixed&&!te.share||0===t.length?$e():Xe()}))})),e.querySelectorAll("[data-mode]").forEach((function(e){e.addEventListener("click",(function(){te.share="share"===e.dataset.mode,te.share||(te.helpers=[]),Xe()}))})),e.querySelectorAll("#helperChips [data-id]").forEach((function(e){e.addEventListener("click",(function(){var t=te.helpers.indexOf(e.dataset.id);t>=0?te.helpers.splice(t,1):te.helpers.push(e.dataset.id),Xe()}))})),document.getElementById("castPickOkBtn").style.display=te.fixed||te.share?"":"none"}function $e(){ee.classList.remove("active");var e=te.onDone,t=te.main,n=te.main?te.helpers.slice():[];te=null,e(t,n)}function Ze(){var e=O===fe();document.getElementById("attendanceHint").textContent=e?"来た時に「出勤」、帰る時に「退勤」を押してください。時刻はあとから修正できます。":"過去の営業日を表示中です。打刻ボタンは今日の営業日だけ使えます。下の「手入力で追加」から記録できます。";var t=document.getElementById("castClockList");t.innerHTML="";var n=Ie();0===n.length&&(t.innerHTML='<div class="empty-state">キャストが未登録です。下の「キャスト登録」から追加してください。</div>'),n.forEach((function(n){var a=P.attendance.filter((function(e){return e.cast_id===n.id})),i=a.find((function(e){return!e.clock_out})),r=document.createElement("div");r.className="cast-row"+(i?" working":"");var s=i?"出勤中 "+ye(i.clock_in)+"〜":a.length?"退勤済 "+a.map((function(e){return ye(e.clock_in)+"〜"+ye(e.clock_out)})).join(" / "):"未出勤";r.innerHTML='<div class="dot"></div><div class="info"><div class="n">'+_e(n.name)+'</div><div class="t">'+s+"</div></div>"+(i?'<button class="btn btn-brown btn-sm" data-act="out"'+(e?"":" disabled")+">退勤</button>":'<button class="btn btn-primary btn-sm" data-act="in"'+(e?"":" disabled")+">"+(a.length?"再出勤":"出勤")+"</button>");var c=r.querySelector("button");c.addEventListener("click",(async function(){c.disabled=!0;var e=i?await C.from("mf_attendance").update({clock_out:(new Date).toISOString()}).eq("id",i.id):await C.from("mf_attendance").insert({cast_id:n.id,business_day:O,clock_in:(new Date).toISOString()});e.error?(console.warn(e.error),be("打刻に失敗しました")):be(n.name+"さん "+(i?"退勤":"出勤")+" "+ye((new Date).toISOString())),await Ne(O)})),t.appendChild(r)}));var a=document.getElementById("attendanceList");a.innerHTML="",0===P.attendance.length&&(a.innerHTML='<div class="empty-state">この日の勤務記録はありません</div>'),P.attendance.forEach((function(e){var t=document.createElement("div");t.className="edit-row";var n,i=B([e],new Date);t.innerHTML='<strong style="flex:1;min-width:80px">'+_e(ke(e.cast_id))+'</strong><input type="time" data-f="in" value="'+ye(e.clock_in)+'"> 〜 <input type="time" data-f="out" value="'+ye(e.clock_out)+'"><span style="font-size:12px;color:var(--text-muted);font-weight:700">'+(n=i,Math.floor(n/60)+"時間"+pe(n%60)+"分")+(e.clock_out?"":"（勤務中）")+'</span><button class="icon-btn" data-act="del">🗑</button>',t.querySelector('[data-f="in"]').addEventListener("change",(async function(t){t.target.value&&(await C.from("mf_attendance").update({clock_in:ve(e.business_day,t.target.value)}).eq("id",e.id),await Ne(O),be("修正しました"))})),t.querySelector('[data-f="out"]').addEventListener("change",(async function(t){await C.from("mf_attendance").update({clock_out:t.target.value?ve(e.business_day,t.target.value):null}).eq("id",e.id),await Ne(O),be("修正しました")})),t.querySelector('[data-act="del"]').addEventListener("click",(function(){dt(ke(e.cast_id)+"さんの勤務記録（"+ye(e.clock_in)+"〜"+ye(e.clock_out)+"）を削除しますか？","削除する",(async function(){await C.from("mf_attendance").delete().eq("id",e.id),await Ne(O)}))})),a.appendChild(t)}));var i=document.getElementById("manualCast"),r=i.value;i.innerHTML=n.map((function(e){return'<option value="'+e.id+'">'+_e(e.name)+"</option>"})).join(""),r&&(i.value=r);var s=document.getElementById("castEditList");s.innerHTML="",A.forEach((function(e){var t=document.createElement("div");t.className="edit-row",t.style.opacity=e.active?"1":".5",t.innerHTML='<input type="text" data-f="name" value="'+_e(e.name)+'"><span style="font-size:12px;font-weight:700;color:var(--text-muted)">時給</span><input type="number" data-f="wage" value="'+e.hourly_wage+'" min="0" step="10"><button class="btn btn-outline btn-sm" data-act="toggle">'+(e.active?"在籍中":"退店済")+"</button>",t.querySelector('[data-f="name"]').addEventListener("change",(async function(t){await C.from("mf_casts").update({name:t.target.value||e.name}).eq("id",e.id),await Ce()})),t.querySelector('[data-f="wage"]').addEventListener("change",(async function(t){var n=await De(e.id,Math.max(0,parseInt(t.target.value,10)||0));n.error?(console.warn(n.error),be("時給の更新に失敗しました")):be("時給を更新しました（今日の営業分から適用）"),await Ce()})),t.querySelector('[data-act="toggle"]').addEventListener("click",(async function(){await C.from("mf_casts").update({active:!e.active}).eq("id",e.id),await Ce()})),s.appendChild(t)}))}function et(e,t,n){return Math.round(e*t*(100+n)/100)}function tt(){var e=parseInt(document.getElementById("newPurchaseUnitPrice").value,10)||0,t=parseInt(document.getElementById("newPurchaseQty").value,10)||1,n=8===parseInt(document.getElementById("newPurchaseTaxRate").value,10)?8:10;document.getElementById("purchaseFormTotal").textContent="合計（税込） "+he(et(e,t,n))}function nt(e,t,n){return'<div class="stat-tile"><div class="lbl">'+e+'</div><div class="val'+(n?" "+n:"")+'">'+t+"</div></div>"}function at(e){var t=e.salesEx-e.cost-e.labor;document.getElementById("statTiles").innerHTML=nt("お店の売上（税サ込）",he(e.salesIn))+nt("売上（税サ抜・BASE込）",he(e.salesEx))+(e.base?nt("うちBASE（税サ抜）",he(e.base)):"")+nt("会計件数／客数",e.count+"件／"+e.guests+"名")+nt("仕入れ",he(e.cost))+nt("人件費（時給＋バック）",he(e.labor))+nt("差引（税サ抜売上−仕入−人件費）",(t<0?"-":"")+he(Math.abs(t)),t>=0?"positive":"negative")}function it(e){var t=H.reduce((function(t,n){return t+(e[n.id]||0)}),0),n=document.getElementById("paymentBars");if(0!==t){var a=Math.max.apply(null,H.map((function(t){return e[t.id]||0})));n.innerHTML=H.map((function(t){var n=e[t.id]||0;return'<div class="bar-row"><div class="bar-label">'+t.label+'</div><div class="bar-track"><div class="bar-fill" style="width:'+n/a*100+"%;background:"+t.color+'"></div></div><div class="bar-val">'+he(n)+"</div></div>"})).join("")}else n.innerHTML='<div class="empty-state">まだお会計がありません</div>'}function rt(e,t,n){var a=document.getElementById("payrollTable");if(0!==e.length){var i={m:0,h:0,b:0,t:0},r=e.map((function(e){return i.m+=e.minutes,i.h+=e.hourly,i.b+=e.back,i.t+=e.total,"<tr><td>"+_e(e.cast.name)+(e.openShift?' <span class="sub">勤務中（現在時刻まで）</span>':"")+(n?'<span class="sub">出勤 '+e.days+"日</span>":'<span class="sub">時給 '+he(null!=e.wage?e.wage:e.cast.hourly_wage)+"</span>")+(e.leftBeforeHigh?'<span class="sub" style="color:var(--status-critical)">10万円超の前に退勤→バック20%</span>':"")+"</td><td>"+ge(e.minutes)+"</td><td>"+he(e.hourly)+"</td><td>"+he(e.back)+'</td><td class="total">'+he(e.total)+"</td></tr>"+(!n&&e.details.length?'<tr><td colspan="5" style="text-align:left;padding:2px 10px 8px;border-top:none"><span class="sub">'+e.details.map((function(e){return _e(e.name)+" "+he(e.amount)})).join(" ／ ")+"</span></td></tr>":"")})).join("");return a.innerHTML='<div class="table-wrap"><table class="pay-table"><thead><tr><th>キャスト</th><th>勤務</th><th>時給分</th><th>バック</th><th>合計</th></tr></thead><tbody>'+r+'<tr class="foot"><td>合計</td><td>'+ge(i.m)+"</td><td>"+he(i.h)+"</td><td>"+he(i.b)+'</td><td class="total">'+he(i.t)+"</td></tr></tbody></table></div>"+(t>0?'<p class="hint" style="margin-top:8px;color:var(--status-critical)">⚠ キャスト未選択のバック '+he(t)+" があります（誰にも計上されていません）。お会計履歴から確認してください。</p>":""),i}a.innerHTML='<div class="empty-state">勤務記録・バックがありません</div>'}function st(){"month"===U?ot():ct()}function ct(){document.getElementById("summaryTitle").textContent=O+" の集計",document.getElementById("breakdownTitle").textContent="お会計履歴";var e,t,n,a,i,c=new Date,o=P.completed,d=q(A,P.attendance,o,c,Ae(O)),u=d.rows.reduce((function(e,t){return e+t.total}),0),m={};o.forEach((function(e){m[e.payment_method]=(m[e.payment_method]||0)+(e.total||0)})),at({salesIn:o.reduce((function(e,t){return e+(x(t)?0:t.total||0)}),0),salesEx:d.daySales,base:o.reduce((function(e,t){return e+(x(t)&&t.subtotal||0)}),0),count:o.length,guests:o.reduce((function(e,t){return e+(x(t)?0:t.guests||0)}),0),cost:P.purchases.reduce((function(e,t){return e+t.amount}),0),labor:u}),e=d.daySales,t=d.rate,n=d.crossAt,a=t===r,i=Math.min(100,e/s*100),document.getElementById("rateCard").innerHTML='<div class="rate-card"><div class="top"><span>本日のバック率</span><span class="badge'+(a?" high":"")+'">'+Math.round(100*t)+'%</span></div><div class="bar-track"><div class="bar-fill" style="width:'+i+"%;"+(a?"background:var(--status-critical)":"")+'"></div></div><div class="sub">会計済み売上（税サ抜） '+he(e)+" ／ "+he(s)+" を超えるとその日のバックが30%（超えた時点で退勤済みのキャストは20%のまま）"+(a?n?"<br>10万円を超えた時刻："+ye(new Date(n).toISOString()):"":"（あと "+he(s-e+1)+"）")+"</div></div>",rt(d.rows,d.unassigned,!1),it(m);var p=document.getElementById("completedList");p.innerHTML="",0!==o.length?o.slice().reverse().forEach((function(e){var t=H.find((function(t){return t.id===e.payment_method}))||H[3],n=document.createElement("div");n.className="completed-wrap";var a=document.createElement("div");a.className="completed-row",a.innerHTML='<div class="dot" style="background:'+t.color+'"></div><div class="info"><div class="l">'+_e(Se(e))+(e.companion?'<span class="rate-mini">同伴'+(e.companion_cast_id?"・"+_e(ke(e.companion_cast_id)):"")+"</span>":"")+'</div><div class="t">'+_e("special"===e.plan&&e.special_name?e.special_name:(l[e.plan]||l.none).short)+" "+e.guests+"名 ・ "+ye(e.entered_at)+"〜"+ye(e.closed_at)+" ・ "+t.label+'</div></div><div class="amt">'+he(e.total||0)+'<span class="s">税サ抜 '+he(e.subtotal||0)+'</span></div><button class="icon-btn" data-act="reopen" title="会計を取り消して編集">↩</button><button class="icon-btn" data-act="del">🗑</button>';var i=document.createElement("div");i.className="completed-detail",i.hidden=!0;var r=_(e,e.closed_at?new Date(e.closed_at):c);i.innerHTML=r.lines.map((function(e){return'<div class="detail-item-row"><span class="n">'+_e(e.name)+'</span><span class="p">'+(e.amount<0?"-"+he(-e.amount):he(e.amount))+"</span></div>"})).join("")+e.items.map((function(e){var t="none"!==e.back_type?"（"+(e.cast_id?ke(e.cast_id):"キャスト未選択")+(e.helper_cast_ids&&e.helper_cast_ids.length?"＋"+e.helper_cast_ids.map(ke).join("・"):"")+"）":"";return'<div class="detail-item-row"><span class="n">'+_e(e.name)+" × "+e.qty+_e(t)+'</span><span class="p">'+he(e.price*e.qty)+"</span></div>"})).join(""),a.addEventListener("click",(function(e){e.target.closest("[data-act]")||(i.hidden=!i.hidden,a.classList.toggle("expanded",!i.hidden))})),a.querySelector('[data-act="reopen"]').addEventListener("click",(function(){dt("「"+Se(e)+"」の会計を取り消して、営業中に戻しますか？（延長回数は会計時の回数で固定されます）","戻す",(async function(){await C.from("mf_orders").update({status:"open",payment_method:null,subtotal:null,total:null,closed_at:null}).eq("id",e.id),await Ne(O),be("営業中に戻しました")}))})),a.querySelector('[data-act="del"]').addEventListener("click",(function(){dt("「"+Se(e)+"」("+he(e.total||0)+") のお会計履歴を削除しますか？","削除する",(async function(){await C.from("mf_orders").delete().eq("id",e.id),await Ne(O),be("削除しました")}))})),n.appendChild(a),n.appendChild(i),p.appendChild(n)})):p.innerHTML='<div class="empty-state">お会計履歴がありません</div>'}async function ot(){var e=document.getElementById("monthPicker").value||O.slice(0,7);document.getElementById("summaryTitle").textContent=e+" の月次集計",document.getElementById("breakdownTitle").textContent="営業日ごとの内訳";var t=parseInt(e.slice(0,4),10),n=parseInt(e.slice(5,7),10),a=e+"-01",i=e+"-"+pe(new Date(t,n,0).getDate()),s=await Promise.all([C.from("mf_orders").select("*, mf_order_items(*)").eq("status","completed").gte("business_day",a).lte("business_day",i),C.from("mf_purchases").select("business_day, amount").gte("business_day",a).lte("business_day",i),C.from("mf_attendance").select("*").gte("business_day",a).lte("business_day",i)]);if(s[0].error||s[1].error||s[2].error)be("月次データの取得に失敗しました");else{var c=(s[0].data||[]).map(qe),o=s[1].data||[],d=s[2].data||[],l={};c.forEach((function(e){_(e.business_day).orders.push(e)})),o.forEach((function(e){_(e.business_day).cost+=e.amount})),d.forEach((function(e){_(e.business_day).att.push(e)}));var u=new Date,m={},p=0,f={salesIn:0,salesEx:0,base:0,count:0,guests:0,cost:0,labor:0},v={},y=[];Object.keys(l).sort().forEach((function(e){var t=l[e],n=q(A,t.att,t.orders,u,Ae(e)),a=0;n.rows.forEach((function(e){var t=m[e.cast.id]=m[e.cast.id]||{cast:e.cast,minutes:0,hourly:0,back:0,total:0,days:0,details:[],openShift:!1};t.minutes+=e.minutes,t.hourly+=e.hourly,t.back+=e.back,t.total+=e.total,e.minutes>0&&t.days++,a+=e.total})),p+=n.unassigned;var i=t.orders.reduce((function(e,t){return e+(x(t)?0:t.total||0)}),0);f.base+=t.orders.reduce((function(e,t){return e+(x(t)&&t.subtotal||0)}),0),t.orders.forEach((function(e){v[e.payment_method]=(v[e.payment_method]||0)+(e.total||0),f.guests+=x(e)?0:e.guests||0})),f.salesIn+=i,f.salesEx+=n.daySales,f.count+=t.orders.length,f.cost+=t.cost,f.labor+=a,y.push({day:e,salesIn:i,salesEx:n.daySales,count:t.orders.length,rate:n.rate,cost:t.cost,labor:a})})),at(f);var h=y.filter((function(e){return e.rate===r})).length;document.getElementById("rateCard").innerHTML='<div class="rate-card"><div class="top"><span>バック30%の日（税サ抜10万円超）</span><span class="badge high">'+h+'日</span></div><div class="sub">バック率は営業日ごとに判定してから月合計しています。</div></div>',rt(Object.keys(m).map((function(e){return m[e]})),p,!0),it(v);var g=document.getElementById("completedList");g.innerHTML=y.length?"":'<div class="empty-state">この月のデータがありません</div>',y.slice().reverse().forEach((function(e){var t=document.createElement("div");t.className="day-row",t.innerHTML='<div class="info"><div class="l">'+e.day+'<span class="rate-mini'+(e.rate===r?" high":"")+'">バック'+Math.round(100*e.rate)+'%</span></div><div class="t">会計 '+e.count+"件 ・ 仕入 "+he(e.cost)+" ・ 人件費 "+he(e.labor)+'</div></div><div class="amt">'+he(e.salesIn)+'<span class="s">税サ抜 '+he(e.salesEx)+'</span></div><div style="color:var(--text-muted)">›</div>',t.addEventListener("click",(async function(){O=e.day,Y.value=e.day,U="day",document.querySelectorAll("#summaryModeToggle .mode-btn").forEach((function(e){e.classList.toggle("active","day"===e.dataset.mode)})),document.getElementById("monthPickerRow").style.display="none",await Ne(O),st()})),g.appendChild(t)}))}function _(e){return l[e]=l[e]||{orders:[],cost:0,att:[]}}}function dt(e,t,n){document.getElementById("confirmText").textContent=e,document.getElementById("confirmOkBtn").textContent=t||"OK",K=n,re.classList.add("active")}function lt(){clearTimeout(se),se=setTimeout((function(){Ne(O),"screen-summary"===z&&"month"===U&&ot()}),400)}async function ut(e){le.disabled=!0,de.textContent="";try{var t=await C.rpc("mf_check_role",{p_pin:e});if(t.error)return de.textContent="確認できませんでした。ネット接続をご確認ください。",!1;if(!t.data)return de.textContent="合言葉が違います",!1;try{localStorage.setItem(T,e)}catch(e){}n=t.data,Q="admin"===n?"admin":"staff",document.body.classList.toggle("role-staff","staff"===Q),document.getElementById("roleBadge").textContent="admin"===Q?"管理者":"スタッフ",document.getElementById("roleLabel").textContent="admin"===Q?"管理者（給与・集計も表示）":"スタッフ（給与・集計は非表示）",C=me(e),ce.classList.add("hidden");try{await async function(){var e;Ee(""),await Promise.all([Te(),Ce(),He()]),await Ne(O),e=C.channel("mofunosu-sync"),["mf_orders","mf_order_items","mf_purchases","mf_attendance"].forEach((function(t){e.on("postgres_changes",{event:"*",schema:"public",table:t},lt)})),e.on("postgres_changes",{event:"*",schema:"public",table:"mf_menu_items"},(function(){Te()})),e.on("postgres_changes",{event:"*",schema:"public",table:"mf_casts"},(function(){Ce()})),e.on("postgres_changes",{event:"*",schema:"public",table:"mf_discounts"},(function(){He()})),we()&&e.on("postgres_changes",{event:"*",schema:"public",table:"mf_cast_wages"},(function(){Ce()})),e.subscribe((function(e){"SUBSCRIBED"===e?Ee("ok"):"CHANNEL_ERROR"!==e&&"TIMED_OUT"!==e||Ee("err")})),setInterval((function(){document.hidden||(O===fe()||P.open.length)&&Ne(O)}),3e4)}()}catch(e){return console.warn(e),ce.classList.remove("hidden"),de.textContent="データの読み込みに失敗しました。再読み込みしてもう一度お試しください。",!1}return!0}finally{le.disabled=!1}var n}}();</script>
+</body>
+</html>
